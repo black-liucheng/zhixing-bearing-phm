@@ -1,0 +1,98 @@
+{
+  "generated_at": "2026-11-27",
+  "note": "由 zhixing-mvp 的 Python 脚本导出，规则只在 Python 里实现一份。演示前请重新导出，日期会自动更新。",
+  "cases": [
+    {
+      "case_id": "normal_01",
+      "position": "1L",
+      "label_true": "normal",
+      "label_pred": "normal",
+      "confidence": 0.96,
+      "probs": { "normal": 0.96, "inner": 0.02, "outer": 0.01, "ball": 0.01 },
+      "features": { "rms": 0.11, "kurtosis": 2.9, "bpfo_amp": 0.004 },
+      "level": "normal",
+      "reason": "判为正常，置信度 0.96 不低于 0.80",
+      "workorder": {
+        "id": "WO-1127-1L",
+        "position": "1L",
+        "action": "按计划继续监测",
+        "deadline": "",
+        "status": "closed"
+      },
+      "images": {
+        "wave": "img/normal_01_wave.png",
+        "cwt": "img/normal_01_cwt.png",
+        "envelope": "img/normal_01_envelope.png"
+      }
+    },
+    {
+      "case_id": "inner_01",
+      "position": "2L",
+      "label_true": "inner",
+      "label_pred": "inner",
+      "confidence": 0.88,
+      "probs": { "normal": 0.03, "inner": 0.88, "outer": 0.06, "ball": 0.03 },
+      "features": { "rms": 0.47, "kurtosis": 4.1, "bpfo_amp": 0.02 },
+      "level": "warning",
+      "reason": "判为故障，置信度 0.88，建议专项检查",
+      "workorder": {
+        "id": "WO-1127-2L",
+        "position": "2L",
+        "action": "48 小时内专项检查",
+        "deadline": "2026-11-29",
+        "status": "open"
+      },
+      "images": {
+        "wave": "img/inner_01_wave.png",
+        "cwt": "img/inner_01_cwt.png",
+        "envelope": "img/inner_01_envelope.png"
+      }
+    },
+    {
+      "case_id": "outer_01",
+      "position": "2R",
+      "label_true": "outer",
+      "label_pred": "outer",
+      "confidence": 0.94,
+      "probs": { "normal": 0.01, "inner": 0.02, "outer": 0.94, "ball": 0.03 },
+      "features": { "rms": 0.62, "kurtosis": 5.3, "bpfo_amp": 0.11 },
+      "level": "severe",
+      "reason": "判为故障且置信度 0.94 不低于 0.90，建议立即处置",
+      "workorder": {
+        "id": "WO-1127-2R",
+        "position": "2R",
+        "action": "立即扣修并人工复核",
+        "deadline": "2026-11-27",
+        "status": "open"
+      },
+      "images": {
+        "wave": "img/outer_01_wave.png",
+        "cwt": "img/outer_01_cwt.png",
+        "envelope": "img/outer_01_envelope.png"
+      }
+    },
+    {
+      "case_id": "ball_01",
+      "position": "1R",
+      "label_true": "ball",
+      "label_pred": "ball",
+      "confidence": 0.55,
+      "probs": { "normal": 0.12, "inner": 0.18, "outer": 0.15, "ball": 0.55 },
+      "features": { "rms": 0.33, "kurtosis": 3.6, "bpfo_amp": 0.03 },
+      "level": "attention",
+      "reason": "判为故障但置信度仅 0.55，低于 0.60，转人工复核",
+      "workorder": {
+        "id": "WO-1127-1R",
+        "position": "1R",
+        "action": "7 天内复测并核对传感器",
+        "deadline": "2026-12-04",
+        "status": "open"
+      },
+      "images": {
+        "wave": "img/ball_01_wave.png",
+        "cwt": "img/ball_01_cwt.png",
+        "envelope": "img/ball_01_envelope.png"
+      }
+    }
+  ]
+}
