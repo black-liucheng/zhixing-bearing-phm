@@ -85,7 +85,7 @@ zhixing-unity/
 
 ## 工程现状
 
-工程已经建好并提交在仓库里：`unity-client/`，引擎是**团结引擎 Tuanjie 1.6.14**（内核 `2022.3.61t15`）。**不要再用 Hub 新建工程**，克隆仓库后用 Tuanjie Hub → `Add` 打开 `unity-client/` 即可。
+工程已经建好并提交在仓库里：`unity-client/`，引擎是**团结引擎 Tuanjie 1.6.14**（内核 `2022.3.61t15`）。**不要再用客户端新建工程**，克隆仓库后用 Tuanjie Cowork（旧版叫 Tuanjie Hub）添加/打开 `unity-client/` 即可。
 
 已经就位的部分：
 

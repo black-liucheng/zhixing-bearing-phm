@@ -17,7 +17,7 @@
 ## 怎么打开
 
 1. 装好 Tuanjie 1.6.14。
-2. 打开 Tuanjie Hub → `Add` → 选到**本目录**（`unity-client/`，不是仓库根目录）。
+2. 打开 **Tuanjie Cowork**（新版客户端，旧版叫 Tuanjie Hub），添加/打开已有项目 → 选到**本目录**（`unity-client/`，不是仓库根目录）。
 3. 首次打开会生成 `Library/`（1～2 GB，已被 .gitignore 忽略，不用提交）。
 4. 打开 `Assets/_Project/Scenes/` 里的场景，按 Play。
 

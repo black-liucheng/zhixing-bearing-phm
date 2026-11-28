@@ -112,7 +112,7 @@ git push
 ### 吴宣专用：团结引擎工程
 
 - 引擎用 **团结引擎 Tuanjie 1.6.14**（内核 `2022.3.61t15`）。三个人装**完全相同的版本号**，装之前先在群里报一下。
-- 工程**已经在仓库里**（`unity-client/`，刘晨建好并验证过导入和脚本编译）。Tuanjie Hub → `Add` → 选到 `unity-client/` 打开，**不要再新建工程**。
+- 工程**已经在仓库里**（`unity-client/`，刘晨建好并验证过导入和脚本编译）。用 **Tuanjie Cowork**（旧版叫 Tuanjie Hub）添加/打开已有项目 → 选到 `unity-client/`，**不要再新建工程**。
 - 工程设置已固定为 Visible Meta Files + Force Text，不要改；`Packages/manifest.json` 已精简，别随手加包。
 - 提交前**关掉编辑器**，否则 `Library/`、`Temp/` 会被锁。
 - `unity-client/Assets/_Project/Scenes/` 里的场景只有你能改，别人要改东西给你预制体或提需求。
