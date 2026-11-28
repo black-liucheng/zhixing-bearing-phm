@@ -1,0 +1,87 @@
+{
+  "version": "1.1-draft",
+  "updated": "2026-11-28",
+  "owner": "涂李康",
+  "note": "评分权重、等级档位与结算口径。归属涂李康，改完发群里，Unity 重新运行即生效，不用改代码。v1.1 新增的结构化字段是给结算面板用的契约，落地前需在群里公告（协作规则 3.5）。",
+
+  "time_limit_sec": 180,
+
+  "weights": {
+    "diagnosis": 40,
+    "early_warning": 30,
+    "workorder": 20,
+    "time": 10
+  },
+
+  "levels": ["normal", "attention", "warning", "severe"],
+  "level_name": {
+    "normal": "正常",
+    "attention": "关注",
+    "warning": "预警",
+    "severe": "严重"
+  },
+
+  "dispositions": [
+    { "id": "continue",  "label": "继续监测", "action": "按计划继续监测" },
+    { "id": "recheck",   "label": "复测",     "action": "7 天内复测并核对传感器" },
+    { "id": "plan",      "label": "计划修",   "action": "48 小时内专项检查" },
+    { "id": "immediate", "label": "立即扣修", "action": "立即扣修并人工复核" }
+  ],
+
+  "expected_disposition": {
+    "normal": "continue",
+    "attention": "recheck",
+    "warning": "plan",
+    "severe": "immediate"
+  },
+
+  "deadline_buckets": [
+    { "id": "none", "label": "不设时限" },
+    { "id": "7d",   "label": "7 天内" },
+    { "id": "48h",  "label": "48 小时内" },
+    { "id": "now",  "label": "立即" }
+  ],
+
+  "deadline_bucket": {
+    "normal": "none",
+    "attention": "7d",
+    "warning": "48h",
+    "severe": "now"
+  },
+
+  "scoring": {
+    "distribution": "per_axle",
+    "diagnosis": {
+      "hit": 1.0,
+      "flagged_not_diagnosed": 0.5,
+      "missed": 0.0,
+      "false_alarm": 0.0
+    },
+    "early_warning": {
+      "match": 1.0,
+      "off_by_one": 0.5,
+      "off_by_two": 0.0,
+      "missing": 0.0
+    },
+    "time": {
+      "penalty_per_sec": 30,
+      "penalty_points": 5
+    }
+  },
+
+  "rules": {
+    "diagnosis": "以规则引擎的预警等级判定该轴箱是否可疑。可疑轴箱：标记且跑了诊断得该项满分，只标记没诊断得一半，漏报不得分；正常轴箱：未误报得满分，误报不得分。",
+    "early_warning": "玩家最终处置档位与系统预警等级对应的档位一致得满分；差一档得一半；差两档及以上不得分；不处置不得分。",
+    "workorder": "部位、动作、时限三个字段都填对得满分，每个字段 1/3。动作填处置档位 id，时限填时限档位 id，不填具体日期。",
+    "time": "3 分钟内完成满分，每超 30 秒扣 5 分，扣完为止。"
+  },
+
+  "grades": [
+    { "min": 90, "grade": "S" },
+    { "min": 75, "grade": "A" },
+    { "min": 60, "grade": "B" },
+    { "min": 0,  "grade": "C" }
+  ],
+
+  "workorder_fields": ["position", "action", "deadline"]
+}
