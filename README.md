@@ -79,6 +79,8 @@ Windows 上也可以直接双击 `zhixing-mvp/run.bat`。
 | 吴宣 | 技术实现 | Unity 场景与交互（唯一场景 owner）、`web/` 前端、打包出 exe |
 | 涂李康 | 规则与表达 | 四级预警与工单规则、评分权重（`score.json`）、答辩材料与讲稿 |
 
+**新人上手**（装环境 → clone → 跑起来 → 提交）看 [CONTRIBUTING.md](CONTRIBUTING.md)，照做即可，不需要 git 基础。
+
 协作规则见 [`unity方案/协作规则.md`](unity方案/协作规则.md) 与 [`zhixing-mvp/docs/协作手册.md`](zhixing-mvp/docs/协作手册.md)。
 
 ---
