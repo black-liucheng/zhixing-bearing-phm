@@ -71,6 +71,18 @@ git config merge.unityyamlmerge.driver "\"C:/Program Files/Tuanjie 2022.3.61t15/
 
 **场景文件同一时间只允许一个人改。** 吴宣改场景前在群里说一声，改完立刻 push。
 
+## 第一次打开后可能出现的一处改动（别提交）
+
+团结引擎的 AI 扩展（Codely）会往 `Packages/manifest.json` 里自动加两个包，其中一个指向本机路径 `.codely-cli/`。这行提交上去，别人拉下来会解析失败、工程直接打不开。
+
+**提交前如果看到 `manifest.json` 被改了，还原它：**
+
+```bash
+git checkout -- unity-client/Packages/manifest.json
+```
+
+`.codely-cli/` 和 `.codelyignore` 已经写进根目录的 `.gitignore`，不用管，别删也别提交。
+
 ## 数据契约
 
 `cases.json` 结构和 `zhixing-mvp` 导出的保持一字不差，字段说明见 `unity方案/README.md`。改字段名必须两边同时改，否则演示当天会读空。
