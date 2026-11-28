@@ -1,0 +1,8 @@
+{
+  "case_id": "ball_01",
+  "dataset": "CWRU",
+  "sampling_rate": 12000,
+  "load_hp": 3,
+  "label": "ball",
+  "position": "1R"
+}

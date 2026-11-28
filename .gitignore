@@ -1,0 +1,61 @@
+# ===== 系统与编辑器 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+.vs/
+*.swp
+*~
+
+# Office 打开文档时产生的临时锁文件
+~$*
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.log
+*.mat
+*.h5
+*.npy
+
+# ===== Unity（工程建立后自动生效）=====
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+sysinfo.txt
+crashlytics-build.properties
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# ===== 大文件与中间素材：不进版本库 =====
+开题遗留/
+ppt素材/
+ppt概念图/
+_shots*/
+_figs/
+_refshots/
+_svg/
+*.zip

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<title>轴箱轴承健康监测与检修决策</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo">智</div>
+    <div>
+      <div class="t1">轴箱轴承健康监测与检修决策</div>
+      <div class="t2">城轨车辆 · 转向架 · 四个轴箱 · 原型演示</div>
+    </div>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div class="src">CWRU 公开数据集 · 12kHz 驱动端</div>
+</header>
+
+<main class="grid">
+  <section class="pane">
+    <h3>转向架俯视（示意）</h3>
+    <svg class="bogie" viewBox="0 0 640 420" role="img" aria-label="转向架轴箱示意">
+      <rect class="frame" x="16" y="16" width="608" height="388" rx="18"></rect>
+      <text class="hintxt" x="40" y="58">两根轴 · 四个轴箱</text>
+
+      <rect class="axle" x="150" y="132" width="340" height="14" rx="7"></rect>
+      <rect class="axle" x="150" y="292" width="340" height="14" rx="7"></rect>
+      <circle class="wheel" cx="150" cy="139" r="28"></circle>
+      <circle class="wheel" cx="490" cy="139" r="28"></circle>
+      <circle class="wheel" cx="150" cy="299" r="28"></circle>
+      <circle class="wheel" cx="490" cy="299" r="28"></circle>
+      <text class="axletxt" x="320" y="124">轴 1</text>
+      <text class="axletxt" x="320" y="284">轴 2</text>
+
+      <g id="ax-1L" class="axbox">
+        <rect x="52" y="104" width="76" height="62" rx="10"></rect>
+        <circle class="st" cx="118" cy="114" r="5"></circle>
+        <text x="90" y="144">1L</text>
+      </g>
+      <g id="ax-1R" class="axbox">
+        <rect x="512" y="104" width="76" height="62" rx="10"></rect>
+        <circle class="st" cx="578" cy="114" r="5"></circle>
+        <text x="550" y="144">1R</text>
+      </g>
+      <g id="ax-2L" class="axbox">
+        <rect x="52" y="262" width="76" height="62" rx="10"></rect>
+        <circle class="st" cx="118" cy="272" r="5"></circle>
+        <text x="90" y="302">2L</text>
+      </g>
+      <g id="ax-2R" class="axbox">
+        <rect x="512" y="262" width="76" height="62" rx="10"></rect>
+        <circle class="st" cx="578" cy="272" r="5"></circle>
+        <text x="550" y="302">2R</text>
+      </g>
+    </svg>
+
+    <div class="legend">
+      <span><i class="d lv-normal"></i>正常</span>
+      <span><i class="d lv-attention"></i>关注</span>
+      <span><i class="d lv-warning"></i>预警</span>
+      <span><i class="d lv-severe"></i>严重</span>
+    </div>
+    <p class="tip" id="tip">点击轴箱查看状态</p>
+  </section>
+
+  <section class="pane">
+    <div class="bar">
+      <button id="run" class="run">运行诊断</button>
+      <span class="hint" id="hint"></span>
+    </div>
+    <div class="figs">
+      <figure><img id="img-wave" alt="时域波形"><figcaption>时域波形</figcaption></figure>
+      <figure><img id="img-cwt" alt="CWT 时频图"><figcaption>CWT 时频图</figcaption></figure>
+      <figure><img id="img-envelope" alt="包络谱"><figcaption>包络谱</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="pane">
+    <div class="card">
+      <div class="ch"><span>诊断结果</span><span class="mono" id="d-case">—</span></div>
+      <div class="pred"><span id="d-pred" class="big c-normal">—</span><span class="conf"><b id="d-conf">—</b><em>置信度</em></span></div>
+      <div class="kv"><span>真实类别</span><b id="d-true">—</b></div>
+      <div class="probs" id="d-probs"></div>
+    </div>
+
+    <div class="card">
+      <div class="ch"><span>预警</span><span id="l-pill" class="pill lv-normal">—</span></div>
+      <p class="reason" id="l-reason">—</p>
+    </div>
+
+    <div class="card">
+      <div class="ch"><span>工单</span><span class="mono" id="o-id">—</span></div>
+      <div class="kv"><span>部位</span><b id="o-pos">—</b></div>
+      <div class="kv"><span>建议动作</span><b id="o-action">—</b></div>
+      <div class="kv"><span>时限</span><b id="o-due">—</b></div>
+      <div class="kv"><span>状态</span><b id="o-status" class="">—</b></div>
+    </div>
+  </section>
+</main>
+
+<footer>原型系统 · 仅辅助决策，不替代检修规程　｜　数字键 1–4 切换案例</footer>
+<script src="/app.js"></script>
+</body>
+</html>

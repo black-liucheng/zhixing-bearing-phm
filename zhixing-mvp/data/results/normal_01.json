@@ -1,0 +1,9 @@
+{
+  "case_id": "normal_01",
+  "position": "1L",
+  "label_true": "normal",
+  "label_pred": "normal",
+  "confidence": 0.96,
+  "probs": { "normal": 0.96, "inner": 0.02, "outer": 0.01, "ball": 0.01 },
+  "features": { "rms": 0.11, "kurtosis": 2.9, "bpfo_amp": 0.004 }
+}

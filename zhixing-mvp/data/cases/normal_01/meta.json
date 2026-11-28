@@ -1,0 +1,8 @@
+{
+  "case_id": "normal_01",
+  "dataset": "CWRU",
+  "sampling_rate": 12000,
+  "load_hp": 0,
+  "label": "normal",
+  "position": "1L"
+}

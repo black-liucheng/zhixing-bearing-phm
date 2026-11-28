@@ -1,0 +1,42 @@
+# 统一换行：仓库内存 LF，检出时按平台
+* text=auto
+
+# ===== 文本类：明确声明，避免被当二进制 =====
+*.cs     text diff=csharp
+*.py     text
+*.js     text
+*.css    text
+*.html   text
+*.md     text
+*.json   text eol=lf
+*.bat    text eol=crlf
+*.ps1    text eol=crlf
+
+# ===== Unity YAML 资源 =====
+# 走 SmartMerge，需先在本机配置 merge.unityyamlmerge 驱动
+# 未配置驱动时 git 会直接报冲突，不会悄悄改坏场景
+*.unity      merge=unityyamlmerge eol=lf
+*.prefab     merge=unityyamlmerge eol=lf
+*.asset      merge=unityyamlmerge eol=lf
+*.mat        merge=unityyamlmerge eol=lf
+*.controller merge=unityyamlmerge eol=lf
+*.anim       merge=unityyamlmerge eol=lf
+
+# ===== 二进制 =====
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.psd   binary
+*.wav   binary
+*.mp3   binary
+*.docx  binary
+*.xlsx  binary
+*.pptx  binary
+*.pdf   binary
+
+# 资源总量控制在 50MB 以内，暂不需要 LFS。
+# 若日后超过 100MB，先 git lfs install，再取消下面注释：
+# *.png  filter=lfs diff=lfs merge=lfs -text
+# *.jpg  filter=lfs diff=lfs merge=lfs -text
+# *.fbx  filter=lfs diff=lfs merge=lfs -text
+# *.wav  filter=lfs diff=lfs merge=lfs -text

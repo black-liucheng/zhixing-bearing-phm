@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log
+data/raw/
+data/processed/
+outputs/
+*.mat
+*.h5
+.DS_Store

@@ -1,0 +1,9 @@
+{
+  "case_id": "outer_01",
+  "position": "2R",
+  "label_true": "outer",
+  "label_pred": "outer",
+  "confidence": 0.94,
+  "probs": { "normal": 0.01, "inner": 0.02, "outer": 0.94, "ball": 0.03 },
+  "features": { "rms": 0.62, "kurtosis": 5.3, "bpfo_amp": 0.11 }
+}

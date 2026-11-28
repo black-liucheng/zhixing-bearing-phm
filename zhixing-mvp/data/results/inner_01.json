@@ -1,0 +1,9 @@
+{
+  "case_id": "inner_01",
+  "position": "2L",
+  "label_true": "inner",
+  "label_pred": "inner",
+  "confidence": 0.88,
+  "probs": { "normal": 0.03, "inner": 0.88, "outer": 0.06, "ball": 0.03 },
+  "features": { "rms": 0.47, "kurtosis": 4.1, "bpfo_amp": 0.02 }
+}

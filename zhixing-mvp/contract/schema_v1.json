@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "updated": "2026-11-25",
+  "note": "前端只读 data/results/*.json。改字段必须先在群里公告，并把 version 加 0.1。",
+  "fields": {
+    "case_id": { "type": "string", "example": "outer_01", "owner": "吴宣" },
+    "position": { "type": "string", "enum": ["1L", "1R", "2L", "2R"], "owner": "吴宣" },
+    "label_true": { "type": "string", "enum": ["normal", "inner", "outer", "ball"], "owner": "吴宣" },
+    "label_pred": { "type": "string", "enum": ["normal", "inner", "outer", "ball"], "owner": "刘晨" },
+    "confidence": { "type": "number", "range": [0, 1], "owner": "刘晨" },
+    "probs": { "type": "object", "keys": ["normal", "inner", "outer", "ball"], "owner": "刘晨" },
+    "features": { "type": "object", "keys": ["rms", "kurtosis", "bpfo_amp"], "owner": "刘晨" },
+    "level": { "type": "string", "enum": ["normal", "attention", "warning", "severe"], "owner": "涂李康" },
+    "reason": { "type": "string", "owner": "涂李康" },
+    "workorder": { "type": "object", "keys": ["id", "position", "action", "deadline", "status"], "owner": "涂李康" }
+  }
+}

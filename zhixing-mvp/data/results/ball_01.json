@@ -1,0 +1,9 @@
+{
+  "case_id": "ball_01",
+  "position": "1R",
+  "label_true": "ball",
+  "label_pred": "ball",
+  "confidence": 0.55,
+  "probs": { "normal": 0.12, "inner": 0.18, "outer": 0.15, "ball": 0.55 },
+  "features": { "rms": 0.33, "kurtosis": 3.6, "bpfo_amp": 0.03 }
+}
