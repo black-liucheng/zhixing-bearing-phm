@@ -60,7 +60,7 @@ cd zhixing-bearing-phm
 
 ```bash
 ls
-# 应该有：README.md  docs  unity方案  zhixing-mvp
+# 应该有：README.md  CONTRIBUTING.md  docs  unity方案  unity-client  zhixing-mvp
 ```
 
 ---
@@ -89,11 +89,11 @@ git pull
 
 | 谁 | 归你 | 别碰 |
 | --- | --- | --- |
-| 刘晨 | `zhixing-mvp/model/`、`contract/`、`server.py`；`unity方案/cases.json` | `web/`、`unity-client/` |
-| 吴宣 | `zhixing-mvp/web/`、`data/cases/`；`unity-client/`（Unity 工程） | `model/`、`rules/` |
-| 涂李康 | `zhixing-mvp/rules/`、`unity方案/score.json`、答辩材料 | 不需要装 Unity |
+| 刘晨 | `zhixing-mvp/model/`、`contract/`、`server.py`；`unity-client/Assets/StreamingAssets/cases.json` | `web/`、场景文件 |
+| 吴宣 | `zhixing-mvp/web/`、`data/cases/`；`unity-client/`（团结引擎工程） | `model/`、`rules/` |
+| 涂李康 | `zhixing-mvp/rules/`、`unity方案/score.json`、答辩材料 | 不需要装引擎 |
 
-`unity方案/Scripts/` 三个人都会用到，按文件分：`DiagnosisData.cs`、`CaseLoader.cs` 属刘晨，`LevelPalette.cs` 属吴宣。
+`unity-client/Assets/_Project/Scripts/` 三个人都会用到，按文件分：`DiagnosisData.cs`、`CaseLoader.cs` 属刘晨，`LevelPalette.cs` 属吴宣。
 
 `README.md`、`.gitignore`、`.gitattributes` 是三人共用的，改之前先在群里说一句。
 
@@ -109,12 +109,13 @@ git push
 
 第一次 `push` 会弹浏览器让你登录 GitHub，登一次以后就不用了。
 
-### 吴宣专用：Unity 工程
+### 吴宣专用：团结引擎工程
 
-- 工程建在仓库根目录下，叫 `unity-client/`（现在还没创建，由吴宣来建）。**不要建在仓库外面**，否则根目录的 `.gitignore` 管不到它。
-- 新建工程后先确认 `Edit → Project Settings → Version Control` 是 **Visible Meta Files**、`Asset Serialization` 是 **Force Text**。
-- 提交前**关掉 Unity**。
-- `unity-client/Assets/Scenes/Main.unity` 只有你能改，别人要改东西给你预制体或提需求。
+- 引擎用 **团结引擎 Tuanjie 1.6.14**（内核 `2022.3.61t15`）。三个人装**完全相同的版本号**，装之前先在群里报一下。
+- 工程**已经在仓库里**（`unity-client/`，刘晨建好并验证过导入和脚本编译）。Tuanjie Hub → `Add` → 选到 `unity-client/` 打开，**不要再新建工程**。
+- 工程设置已固定为 Visible Meta Files + Force Text，不要改；`Packages/manifest.json` 已精简，别随手加包。
+- 提交前**关掉编辑器**，否则 `Library/`、`Temp/` 会被锁。
+- `unity-client/Assets/_Project/Scenes/` 里的场景只有你能改，别人要改东西给你预制体或提需求。
 
 ---
 

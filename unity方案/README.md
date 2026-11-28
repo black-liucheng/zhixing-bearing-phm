@@ -83,13 +83,17 @@ zhixing-unity/
 
 下划线开头让 `_Project` 排在前面；所有自建资源都放里面，不散落在 `Assets` 根下。
 
-## 拿到这份目录后做什么
+## 工程现状
 
-1. 用 Unity Hub 新建工程到 `D:\code\zhixing-unity`（**不要放 OneDrive**）。
-2. 把 `gitignore.txt` 复制成项目根的 `.gitignore`，`gitattributes.txt` 复制成 `.gitattributes`。
-3. 把 `cases.json` 和 `score.json` 放进 `Assets/StreamingAssets/`，`img/` 从 `zhixing-mvp/web/img` 复制过去。
-4. 把 `Scripts/DiagnosisData.cs`、`Scripts/CaseLoader.cs` 放进 `Assets/_Project/Scripts/Data/`，`Scripts/LevelPalette.cs` 放进 `Assets/_Project/Scripts/UI/`。
-5. 按 `前置准备清单.md` 逐项打勾。
-6. 按 `协作规则.md` 开始每天推代码。
+工程已经建好并提交在仓库里：`unity-client/`，引擎是**团结引擎 Tuanjie 1.6.14**（内核 `2022.3.61t15`）。**不要再用 Hub 新建工程**，克隆仓库后用 Tuanjie Hub → `Add` 打开 `unity-client/` 即可。
+
+已经就位的部分：
+
+- `.gitignore` / `.gitattributes` 在仓库根目录，不用再复制。
+- `cases.json` 已放进 `Assets/StreamingAssets/`。
+- 三个脚本已在 `Assets/_Project/Scripts/`（`DiagnosisData.cs`、`CaseLoader.cs`、`LevelPalette.cs`），已通过编译。
+- 工程设置已固定：Visible Meta Files + Force Text，窗口 1600×900，包清单已精简。
+
+接下来按 `前置准备清单.md` 逐项打勾，然后按 `协作规则.md` 每天推代码。
 
 详细步骤见同目录三份文档。
