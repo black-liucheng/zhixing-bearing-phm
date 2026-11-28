@@ -29,6 +29,11 @@
 Thumbs.db
 desktop.ini
 
+# ---------- 密钥（绝对不要提交） ----------
+Assets/StreamingAssets/deepseek_config.json
+*.env
+*.key
+
 # ---------- 构建产物 ----------
 *.apk
 *.aab

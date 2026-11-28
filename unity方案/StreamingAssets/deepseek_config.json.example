@@ -1,0 +1,10 @@
+{
+  "api_key": "sk-put-your-key-here",
+  "base_url": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "enable_thinking": false,
+  "enable_online": true,
+  "timeout_seconds": 30,
+  "max_tokens": 600,
+  "temperature": 0.2
+}
