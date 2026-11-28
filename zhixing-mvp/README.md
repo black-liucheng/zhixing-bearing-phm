@@ -15,6 +15,28 @@ Windows 上也可以直接双击 `run.bat`。
 
 **不需要装 Flask、不需要 GPU。** 演示走的是预生成的 JSON，只有训练模型时才需要 PyTorch。
 
+## 数据从哪来（不再是手写的）
+
+`data/results/*.json` 和两份 `cases.json` 由 `export_cases.py` 从 CWRU 真实振动导出，链路是：原始 `.mat` → 1024 点窗口 → 1D-CNN 推理 → 四级规则 → 工单。
+
+```bash
+# 一次性：训练模型（产物 model/best.pt 不进 git）
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python model\train.py --data D:\data\CWRU --out model\best.pt
+
+# 每次演示前：重新导出，日期与结果自动更新
+.venv\Scripts\python export_cases.py
+```
+
+`export_cases.py` 一次写三份、字段完全一致，避免三处各写各的：
+
+- `data/results/<case>.json` —— 契约里的单例结果，`server.py` 读它
+- `unity方案/cases.json` —— 方案目录留档
+- `unity-client/Assets/StreamingAssets/cases.json` —— Unity 实际读的那份
+
+案例与 CWRU 记录的对应写在 `data/cases/<case>/meta.json` 的 `record` 字段里（如 `inner_01` → `106.mat`）。窗口会固化到 `wave.csv`，之后重跑不再需要数据集。
+
 ## 现在能看什么
 
 - 四个案例：`normal_01`、`inner_01`、`outer_01`、`ball_01`

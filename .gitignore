@@ -1,4 +1,4 @@
-# ===== 缁崵绮烘稉搴ｇ椽鏉堟垵娅?=====
+# ===== 系统与编辑器 =====
 .DS_Store
 Thumbs.db
 desktop.ini
@@ -8,7 +8,8 @@ desktop.ini
 *.swp
 *~
 
-# Office 閹垫挸绱戦弬鍥ㄣ€傞弮鏈甸獓閻㈢喓娈戞稉瀛樻闁夸焦鏋冩禒?~$*
+# Office 打开文档时产生的临时锁文件
+~$*
 
 # ===== Python =====
 __pycache__/
@@ -20,7 +21,11 @@ venv/
 *.h5
 *.npy
 
-# ===== Unity閿涘牆浼愮粙瀣紦缁斿鎮楅懛顏勫З閻㈢喐鏅ラ敍?====
+# ===== 模型权重：训练产物，重跑 model/train.py 即可 =====
+*.pt
+*.pth
+
+# ===== Unity（工程建立后自动生效）=====
 [Ll]ibrary/
 [Tt]emp/
 [Oo]bj/
@@ -49,22 +54,19 @@ crashlytics-build.properties
 *.unitypackage
 *.app
 
-# ===== 婢堆勬瀮娴犳湹绗屾稉顓㈡？缁辩姵娼楅敍姘瑝鏉╂稓澧楅張顒€绨?=====
-瀵偓妫版﹢浠愰悾?
-ppt缁辩姵娼?
-ppt濮掑倸搴烽崶?
+# ===== 大文件与中间素材：不进版本库 =====
+开题遗留/
+ppt素材/
+ppt概念图/
 _shots*/
 _figs/
 _refshots/
 _svg/
 *.zip
 
-# 鐠侇厾绮屾禍褏澧?*.pt
-*.pth
-
-# Unity/VS 鑷姩鐢熸垚
+# ===== Unity/VS 自动生成 =====
 .vsconfig
 
-# 团结引擎 Codely AI 本地扩展（每台机器自己生成，不要提交）
+# ===== 团结引擎 Codely AI 本地扩展（每台机器自己生成，不要提交）=====
 .codely-cli/
 .codelyignore

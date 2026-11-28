@@ -3,6 +3,7 @@
   "dataset": "CWRU",
   "sampling_rate": 12000,
   "load_hp": 3,
+  "record": 121,
   "label": "ball",
   "position": "1R"
 }

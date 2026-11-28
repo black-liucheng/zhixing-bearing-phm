@@ -3,7 +3,16 @@
   "position": "2R",
   "label_true": "outer",
   "label_pred": "outer",
-  "confidence": 0.94,
-  "probs": { "normal": 0.01, "inner": 0.02, "outer": 0.94, "ball": 0.03 },
-  "features": { "rms": 0.62, "kurtosis": 5.3, "bpfo_amp": 0.11 }
+  "confidence": 0.999,
+  "probs": {
+    "normal": 0.0002,
+    "inner": 0.0004,
+    "outer": 0.999,
+    "ball": 0.0004
+  },
+  "features": {
+    "rms": 0.5531,
+    "kurtosis": 7.942,
+    "bpfo_amp": 0.4785
+  }
 }

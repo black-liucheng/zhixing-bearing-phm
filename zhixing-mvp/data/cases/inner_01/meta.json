@@ -3,6 +3,7 @@
   "dataset": "CWRU",
   "sampling_rate": 12000,
   "load_hp": 1,
+  "record": 106,
   "label": "inner",
   "position": "2L"
 }
