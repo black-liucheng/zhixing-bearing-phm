@@ -1,4 +1,4 @@
-# ===== 系统与编辑器 =====
+# ===== 绯荤粺涓庣紪杈戝櫒 =====
 .DS_Store
 Thumbs.db
 desktop.ini
@@ -8,8 +8,7 @@ desktop.ini
 *.swp
 *~
 
-# Office 打开文档时产生的临时锁文件
-~$*
+# Office 鎵撳紑鏂囨。鏃朵骇鐢熺殑涓存椂閿佹枃浠?~$*
 
 # ===== Python =====
 __pycache__/
@@ -21,7 +20,7 @@ venv/
 *.h5
 *.npy
 
-# ===== Unity（工程建立后自动生效）=====
+# ===== Unity锛堝伐绋嬪缓绔嬪悗鑷姩鐢熸晥锛?====
 [Ll]ibrary/
 [Tt]emp/
 [Oo]bj/
@@ -50,16 +49,19 @@ crashlytics-build.properties
 *.unitypackage
 *.app
 
-# ===== 大文件与中间素材：不进版本库 =====
-开题遗留/
-ppt素材/
-ppt概念图/
+# ===== 澶ф枃浠朵笌涓棿绱犳潗锛氫笉杩涚増鏈簱 =====
+寮€棰橀仐鐣?
+ppt绱犳潗/
+ppt姒傚康鍥?
 _shots*/
 _figs/
 _refshots/
 _svg/
 *.zip
 
-# 训练产物
+# 璁粌浜х墿
 *.pt
 *.pth
+
+# Unity/VS 自动生成
+.vsconfig
