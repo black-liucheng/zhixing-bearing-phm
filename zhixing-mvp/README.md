@@ -27,6 +27,9 @@ python -m venv .venv
 
 # 每次演示前：重新导出，日期与结果自动更新
 .venv\Scripts\python export_cases.py
+
+# 单案例推理（调试用，会写回 data/results/<case>.json）
+.venv\Scripts\python model\infer.py --case normal_01
 ```
 
 `export_cases.py` 一次写三份、字段完全一致，避免三处各写各的：

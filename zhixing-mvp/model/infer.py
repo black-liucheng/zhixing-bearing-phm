@@ -9,10 +9,12 @@
 import argparse
 import json
 import os
+import sys
 
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)  # 让 `python model/infer.py` 也能 import model.train / export_cases
 LABELS = ["normal", "inner", "outer", "ball"]
 
 
@@ -51,6 +53,12 @@ def main():
     x = load_wave(args.case)
     label, conf, probs = predict(x)
 
+    # 与 export_cases.py 共用同一份特征实现，避免两处各算一遍、bpfo_amp 被写成 0
+    from export_cases import RPM_BY_LOAD, features as compute_features
+
+    rpm = RPM_BY_LOAD.get(int(meta.get("load_hp", 0)), 1797)
+    fs = int(meta.get("sampling_rate", 12000))
+
     out = {
         "case_id": args.case,
         "position": meta.get("position", "1L"),
@@ -58,14 +66,12 @@ def main():
         "label_pred": label,
         "confidence": round(conf, 4),
         "probs": {k: round(v, 4) for k, v in probs.items()},
-        "features": {
-            "rms": round(float(np.sqrt((x ** 2).mean())), 4),
-            "kurtosis": round(float(((x - x.mean()) ** 4).mean() / (x.var() ** 2 + 1e-9)), 3),
-            "bpfo_amp": 0.0,  # TODO: 包络谱在 BPFO 处的幅值
-        },
+        "features": compute_features(x, rpm, fs),
     }
     dst = os.path.join(ROOT, "data", "results", args.case + ".json")
-    json.dump(out, open(dst, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    with open(dst, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(out, f, ensure_ascii=False, indent=2)
+        f.write("\n")
     print("wrote", dst)
 
 
