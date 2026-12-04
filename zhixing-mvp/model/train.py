@@ -63,6 +63,26 @@ def windows(x, win=WIN, stride=STRIDE):
     return np.stack([x[i * stride:i * stride + win] for i in range(n)])
 
 
+def split_indices(y, groups):
+    """按记录文件留出测试集：每类取编号最大的那个文件。
+
+    CWRU 每类四个文件对应 0/1/2/3 hp，编号最大的是 3 hp，
+    等价于「留一个负载做泛化验证」，同时保证测试集四类齐全。
+    如果改成随机按窗口切，相邻窗口会同时落进训练和测试，指标会虚高。
+
+    返回 (tr, te, test_files)，train.py 和 model/eval.py 共用这一份逻辑。
+    """
+    test_files = set()
+    for label in sorted(set(y.tolist())):
+        files = {g for g, lb in zip(groups, y) if lb == label}
+        # 按文件编号的数字排序（字符串排序会把 99 排在 100 后面）
+        ordered = sorted(files, key=lambda s: int("".join(c for c in s if c.isdigit()) or 0))
+        test_files.add(ordered[-1])
+    te = np.array([i for i, g in enumerate(groups) if g in test_files])
+    tr = np.array([i for i, g in enumerate(groups) if g not in test_files])
+    return tr, te, test_files
+
+
 def build_dataset(root):
     """按文件切窗，按文件分组。返回 (X, y, groups)。"""
     X, y, groups = [], [], []
@@ -112,17 +132,8 @@ def main():
     print("样本：", X.shape, "类别分布：", np.bincount(y))
 
     # 按文件分组划分，并且每类留一个文件做测试。
-    # CWRU 每类四个文件对应 0/1/2/3 hp，这里固定留 3 hp（编号最大的那个）做测试，
-    # 等价于「留一个负载做泛化验证」，同时保证测试集四类齐全。
-    # 如果改成随机按文件切，很可能某一类整类落进训练集，准确率会变得没有意义。
-    test_files = set()
-    for label in sorted(set(y.tolist())):
-        files = {g for g, lb in zip(groups, y) if lb == label}
-        # 按文件编号的数字排序（字符串排序会把 99 排在 100 后面）
-        ordered = sorted(files, key=lambda s: int("".join(c for c in s if c.isdigit()) or 0))
-        test_files.add(ordered[-1])
-    te = np.array([i for i, g in enumerate(groups) if g in test_files])
-    tr = np.array([i for i, g in enumerate(groups) if g not in test_files])
+    # 具体规则见 split_indices()，评估脚本 model/eval.py 用的是同一个函数。
+    tr, te, test_files = split_indices(y, groups)
     print("测试文件：", sorted(test_files))
 
     net = BearingCNN()

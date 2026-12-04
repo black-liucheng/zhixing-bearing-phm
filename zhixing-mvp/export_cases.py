@@ -200,15 +200,26 @@ def main():
     ids = args.cases or case_ids()
     net = load_model()
 
-    cores, fulls = [], []
+    cores, fulls, failed = [], [], []
     for cid in ids:
-        core, full = build_case(net, cid, args.data)
+        # 单个案例出错（缺文件、图片缺失、数据异常）不应让整批中断，
+        # 记下来继续跑，最后统一汇报；返回码非 0 便于脚本化检测。
+        try:
+            core, full = build_case(net, cid, args.data)
+        except Exception as e:
+            failed.append((cid, "%s: %s" % (type(e).__name__, e)))
+            print("%-10s 失败：%s: %s" % (cid, type(e).__name__, e))
+            continue
         cores.append(core)
         fulls.append(full)
         mark = "" if core["label_pred"] == core["label_true"] else "  <- 判错"
         print("%-10s 预测 %-6s 置信度 %.3f  等级 %-9s 工单 %s%s"
               % (cid, core["label_pred"], core["confidence"], full["level"],
                  full["workorder"]["action"], mark))
+
+    if not cores:
+        print("\n没有任何案例成功，未写出 cases.json")
+        return 1
 
     for c in cores:
         write_json(os.path.join(RESULTS_DIR, c["case_id"] + ".json"), c)
@@ -222,11 +233,18 @@ def main():
         write_json(path, payload)
 
     print("\n写出：")
-    for path in [os.path.join(RESULTS_DIR, "%s.json" % c) for c in ids] + OUT_CASES:
+    written = [os.path.join(RESULTS_DIR, "%s.json" % c["case_id"]) for c in cores]
+    for path in written + OUT_CASES:
         print("  ", os.path.relpath(path, REPO_ROOT))
     hit = sum(1 for c in cores if c["label_pred"] == c["label_true"])
     print("\n%d/%d 案例预测正确" % (hit, len(cores)))
+    if failed:
+        print("失败 %d 个：" % len(failed))
+        for cid, err in failed:
+            print("  %s -> %s" % (cid, err))
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

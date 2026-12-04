@@ -32,6 +32,32 @@ python -m venv .venv
 .venv\Scripts\python model\infer.py --case normal_01
 ```
 
+## 指标与图表（F3 交付物）
+
+```bash
+# 在测试集上评估 best.pt，生成指标表（换机复现指标就靠它）
+.venv\Scripts\python model\eval.py
+#   -> model/metrics.json          机器可读
+#   -> model/指标表.md             人可读，可直接贴进报告
+#   -> model/confusion_matrix.png  混淆矩阵
+
+# 用真实振动数据重出三张图，并同步到 Unity 的 StreamingAssets
+.venv\Scripts\python model\plots.py
+
+# 单案例一键跑通：推理 + 出图（现场救场用）
+.venv\Scripts\python run_case.py --case normal_01
+```
+
+指标口径固定写在 `model/eval.py` 里，**不要手工改数字**：
+
+- 划分：按记录文件留出，每类取编号最大的记录（3 hp）作测试集，训练/测试无重叠窗口；
+- 指标：Accuracy、各类 Precision/Recall/F1、宏平均 F1、混淆矩阵；
+- 误报率 FAR = 真实正常被判成故障；漏报率 Miss = 真实故障被判成正常；
+- 效率：参数量、模型文件大小、单窗口 CPU 推理时延（均值/中位数/P95）。
+
+> CWRU 是公开基准集，3 hp 测试集上接近饱和（本机复现为 100%），
+> 对外只能表述为「公开集原型实测」，不能当作现场早期识别率。
+
 `export_cases.py` 一次写三份、字段完全一致，避免三处各写各的：
 
 - `data/results/<case>.json` —— 契约里的单例结果，`server.py` 读它
