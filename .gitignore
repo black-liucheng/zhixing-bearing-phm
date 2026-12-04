@@ -70,3 +70,6 @@ _svg/
 # ===== 团结引擎 Codely AI 本地扩展（每台机器自己生成，不要提交）=====
 .codely-cli/
 .codelyignore
+# ===== ���� AI ���ֹ������������ֿ⣩ =====
+.tmp/
+*.log.err

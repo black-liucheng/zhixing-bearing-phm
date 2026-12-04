@@ -43,6 +43,36 @@ unity-client/
 
 **需要新增顶层文件夹时先问一句**，`Assets/` 下的顶层目录一多就乱了。
 
+## 轴箱模型：菜单一键生成（程序化建模）
+
+转向架局部结构用纯代码生成（Unity 基础几何体），没有外部模型文件，git 里只有脚本，三台机器生成结果完全一致：
+
+- 两根车轴 + 四个车轮（Play 时慢速转动）
+- 四个轴箱 `1L / 1R / 2L / 2R`，各含轴箱体、前端盖、轴承（外圈/内圈/滚动体/保持架）、传感器块
+- 点击轴箱选中：悬停发蓝、选中发亮；轴箱体颜色 = `cases.json` 的 `level`（绿/琥珀/橙/红，与网页版、PPT 同一套色）
+- 故障部位高亮：内圈/外圈故障在轴承上亮红点，滚动体故障时第 0 号滚珠变红
+- 默认选中 1L（正常案例，与网页版一致）
+
+### 生成步骤
+
+1. 开工先 `git pull`，再打开工程（首次导入等 5–15 分钟是正常的）。
+2. 菜单 `智行 → 轴箱模型 → 检查工程设置`，Console 全绿再往下。
+3. `智行 → 轴箱模型 → 新建 Main 场景并生成模型`（已有场景时用「生成或重建转向架模型」）。
+4. **Ctrl+S 保存场景**，进 Play：
+   - 点四个轴箱应能选中；1L 绿（正常）、1R/2L/2R 红（严重），对应轴承上有故障红点；
+   - Console 不红。
+5. `智行 → 轴箱模型 → 运行行为自检`：37 项应全部 PASS（结构/坐标/碰撞体/四色映射/故障高亮/数据绑定），Console 不红。
+6. 「运行诊断」暂由 GameRoot 上 `BogieController` 组件的右键菜单「运行诊断（模拟）」触发，延迟 1.2 秒后 Console 输出结果（手册 2.2 第 6 步约定）；正式按钮在 UI 阶段接 `RunDiagnosis()`。
+
+> 轴箱编号是 ASCII（`1L` 等）；生成模型时菜单会自动导入 TMP Essential Resources（非交互方式，批处理下不生效），编号即可显示；若仍不显示，手动执行 `Window → TextMeshPro → Import TMP Essential Resources`。「轴一/轴二」中文标签要等
+> `Assets/_Project/Fonts/` 里放了思源黑体 SDF（手册第 5 步）才会生成。
+
+### 改模型改哪里
+
+- 模型尺寸：`Assets/_Project/Scripts/Model/BogieBuilder.cs` 顶部的常量（米）。
+- 等级颜色：`Assets/_Project/Scripts/LevelPalette.cs`（与网页版、PPT 同步）。
+- 案例数据：只改 `StreamingAssets/cases.json`（刘晨导出），代码不写死任何案例。
+
 ## 已配好的工程设置（不要改）
 
 - `EditorSettings.m_SerializationMode = 2`（Force Text）：`.unity` / `.prefab` 存成文本，git 才能 diff 和合并。
