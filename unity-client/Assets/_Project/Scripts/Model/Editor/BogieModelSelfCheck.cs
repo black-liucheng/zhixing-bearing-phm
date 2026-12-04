@@ -160,7 +160,8 @@ public static class BogieModelSelfCheck
         Check(CountDeep(root, "Wheel") == 4, "结构：4 个车轮");
         Check(CountDeep(root, "AxleBox_") == 4, "结构：4 个轴箱");
         Check(CountDeep(root, "Spring_") == 8, "结构：8 根弹簧");
-        Check(CountDeep(root, "Ball_") == 32, "结构：4 轴承 × 8 滚珠");
+        Check(CountDeep(root, "Roller_") == 80, "结构：4 轴承 × 20 滚子（双列）");
+        Check(CountDeep(root, "Seal") == 8, "结构：4 轴承 × 2 密封圈");
 
         foreach (var pos in BogieBuilder.Positions)
             Check(root.Find("AxleBox_" + pos) != null, "结构：存在轴箱 " + pos);
@@ -225,7 +226,7 @@ public static class BogieModelSelfCheck
                     "颜色：" + pos + " = " + caseData.level + "（" + caseData.LevelCN + "）");
             }
 
-            CheckFault("1R", "ball", "Bearing/Balls/Ball_0");
+            CheckFault("1R", "ball", "Bearing/Rollers/Roller_0");
             CheckFault("2L", "inner", "Bearing/FaultInner");
             CheckFault("2R", "outer", "Bearing/FaultOuter");
             CheckFault("1L", "normal", null);
@@ -248,9 +249,9 @@ public static class BogieModelSelfCheck
         {
             var fo = box.Find("Bearing/FaultOuter");
             var fi = box.Find("Bearing/FaultInner");
-            var b0 = box.Find("Bearing/Balls/Ball_0").GetComponent<Renderer>();
+            var r0 = box.Find("Bearing/Rollers/Roller_0").GetComponent<Renderer>();
             Check(!fo.gameObject.activeSelf && !fi.gameObject.activeSelf
-                && b0.sharedMaterial != BogieBuilder.FaultMat, "故障标记：" + pos + "（normal）无高亮");
+                && r0.sharedMaterial != BogieBuilder.FaultMat, "故障标记：" + pos + "（normal）无高亮");
             return;
         }
         var marker = box.Find(markerPath);

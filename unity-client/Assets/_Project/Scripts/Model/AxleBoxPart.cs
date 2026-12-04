@@ -14,8 +14,8 @@ namespace Zhixing.Model
         [Tooltip("等级颜色作用对象（默认取子物体 Housing 的 Renderer）")]
         public Renderer bodyRenderer;
 
-        Renderer _ball0;
-        Material _ballNormal, _faultMat;
+        Renderer _roller0;
+        Material _rollerNormal, _faultMat;
         Transform _faultOuter, _faultInner;
         MaterialPropertyBlock _mpb;
         bool _resolved;
@@ -37,11 +37,11 @@ namespace Zhixing.Model
                 var r = _faultOuter.GetComponent<Renderer>();
                 if (r != null) _faultMat = r.sharedMaterial;
             }
-            var b0 = transform.Find("Bearing/Balls/Ball_0");
-            if (b0 != null)
+            var r0 = transform.Find("Bearing/Rollers/Roller_0");
+            if (r0 != null)
             {
-                _ball0 = b0.GetComponent<Renderer>();
-                if (_ball0 != null) _ballNormal = _ball0.sharedMaterial;
+                _roller0 = r0.GetComponent<Renderer>();
+                if (_roller0 != null) _rollerNormal = _roller0.sharedMaterial;
             }
             _mpb = new MaterialPropertyBlock();
             _resolved = true;
@@ -54,15 +54,15 @@ namespace Zhixing.Model
             Apply();
         }
 
-        /// <summary>按故障类别高亮轴承部位：inner 内圈 / outer 外圈 / ball 滚动体（第 0 号滚珠变红），其余清除。</summary>
+        /// <summary>按故障类别高亮轴承部位：inner 内圈 / outer 外圈 / ball 滚动体（第 0 号滚子变红），其余清除。</summary>
         public void HighlightFault(string label)
         {
             _fault = label ?? "";
             ResolveRefs();
             if (_faultOuter != null) _faultOuter.gameObject.SetActive(_fault == "outer");
             if (_faultInner != null) _faultInner.gameObject.SetActive(_fault == "inner");
-            if (_ball0 != null && _faultMat != null && _ballNormal != null)
-                _ball0.sharedMaterial = _fault == "ball" ? _faultMat : _ballNormal;
+            if (_roller0 != null && _faultMat != null && _rollerNormal != null)
+                _roller0.sharedMaterial = _fault == "ball" ? _faultMat : _rollerNormal;
         }
 
         public void SetHover(bool on) { _hover = on; Apply(); }

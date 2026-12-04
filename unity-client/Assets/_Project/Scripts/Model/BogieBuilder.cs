@@ -1,6 +1,7 @@
 // 转向架局部结构 · 程序化建模
-// 两根车轴、四个车轮、四个轴箱（1L/1R/2L/2R），轴箱含轴箱体、前端盖、
-// 轴承（外圈/内圈/滚动体/保持架）、传感器块。
+// 两根车轴、四个车轮、四个轴箱（1L/1R/2L/2R），轴箱含轴箱体、前端盖、后端盖、
+// 双列圆柱滚子轴承（外圈/内圈/双列滚子/保持架/两端密封圈，BC2-0111 类地铁轴箱
+// 轴承结构，依据《地铁车辆轴箱轴承异响故障分析研究》与 T/CAMET 04025—2021）、传感器块。
 // 纯代码 + Unity 基础几何体，无外部资源，三台机器生成结果一致，可进 git。
 // 归属：吴宣（转向架/轴箱三维建模）。单位：米。
 // 坐标约定：车轴沿 X；1L/2L 在 x<0，1R/2R 在 x>0；轴 1 在 z>0（前），轴 2 在 z<0（后）；轴心高 0.5。
@@ -28,7 +29,7 @@ namespace Zhixing.Model
         public static readonly string[] Positions = { "1L", "1R", "2L", "2R" };
 
         // ---------- 材质（懒创建；菜单生成时随场景保存，无需外部 .mat 文件） ----------
-        static Material _body, _metal, _dark, _steel, _ball, _cage, _sensor, _fault, _frame;
+        static Material _body, _metal, _dark, _steel, _ball, _cage, _sensor, _seal, _fault, _frame;
 
         static Material Mat(ref Material slot, string name, Color color, float metallic, float smoothness,
             bool emission = false, Color? emissionColor = null)
@@ -53,9 +54,10 @@ namespace Zhixing.Model
         public static Material MetalMat  => Mat(ref _metal,  "Bogie/Metal",  new Color(0.55f, 0.57f, 0.62f), 0.80f, 0.35f);
         public static Material DarkMat   => Mat(ref _dark,   "Bogie/Dark",   new Color(0.22f, 0.23f, 0.27f), 0.40f, 0.30f);
         public static Material SteelMat  => Mat(ref _steel,  "Bogie/Steel",  new Color(0.76f, 0.79f, 0.83f), 0.90f, 0.50f);
-        public static Material BallMat   => Mat(ref _ball,   "Bogie/Ball",   new Color(0.85f, 0.87f, 0.90f), 1.00f, 0.60f);
+        public static Material RollerMat => Mat(ref _ball,   "Bogie/Roller", new Color(0.85f, 0.87f, 0.90f), 1.00f, 0.60f);
         public static Material CageMat   => Mat(ref _cage,   "Bogie/Cage",   new Color(0.62f, 0.52f, 0.30f), 0.60f, 0.40f);
         public static Material SensorMat => Mat(ref _sensor, "Bogie/Sensor", new Color(0.10f, 0.16f, 0.35f), 0.30f, 0.50f);
+        public static Material SealMat   => Mat(ref _seal,   "Bogie/Seal",   new Color(0.12f, 0.13f, 0.15f), 0.20f, 0.45f);
         public static Material FaultMat  => Mat(ref _fault,  "Bogie/Fault",  new Color(0.85f, 0.10f, 0.08f), 0.00f, 0.60f, true, new Color(0.9f, 0.05f, 0.05f) * 1.4f);
         public static Material FrameMat  => Mat(ref _frame,  "Bogie/Frame",  new Color(0.32f, 0.42f, 0.33f), 0.50f, 0.40f);
 
@@ -132,38 +134,55 @@ namespace Zhixing.Model
             var cap = CylAlongX(go.transform, "Cap", 0.08f, 0.13f, MetalMat);
             cap.transform.localPosition = new Vector3(side * 0.19f, 0f, 0f);
 
+            // 后端盖（朝轮对侧，含防尘挡圈示意）
+            var rearCap = CylAlongX(go.transform, "RearCap", 0.06f, 0.115f, MetalMat);
+            rearCap.transform.localPosition = new Vector3(-side * 0.18f, 0f, 0f);
+
             // 传感器块 + 线缆（轴箱顶面，即“传感器安装位置”）
             var sensor = Box(go.transform, "Sensor", new Vector3(0.09f, 0.06f, 0.08f), SensorMat);
             sensor.transform.localPosition = new Vector3(0f, 0.17f, 0.10f);
             var wire = CylAlongY(go.transform, "Wire", 0.05f, 0.012f, DarkMat);
             wire.transform.localPosition = new Vector3(0f, 0.145f, 0.10f);
 
-            // 轴承（朝轮对一侧外露示意）
+            // 轴承（朝轮对一侧外露示意）：双列圆柱滚子，BC2-0111 类结构
             var bearing = new GameObject("Bearing");
             bearing.transform.SetParent(go.transform, false);
             bearing.transform.localPosition = new Vector3(-side * (AxleBoxLateral - BearingLateral), 0f, 0f);
 
-            var outer = CylAlongX(bearing.transform, "OuterRing", 0.12f, 0.155f, SteelMat);
-            var inner = CylAlongX(bearing.transform, "InnerRing", 0.20f, 0.095f, SteelMat);
+            var outer = CylAlongX(bearing.transform, "OuterRing", 0.17f, 0.16f, SteelMat);
+            var inner = CylAlongX(bearing.transform, "InnerRing", 0.24f, 0.095f, SteelMat);
 
-            var balls = new GameObject("Balls");
-            balls.transform.SetParent(bearing.transform, false);
-            for (int i = 0; i < 8; i++)
+            // 双列滚子：每列 10 个，沿车轴方向两排
+            var rollers = new GameObject("Rollers");
+            rollers.transform.SetParent(bearing.transform, false);
+            int rollerIdx = 0;
+            foreach (var rowX in new[] { -0.045f, 0.045f })
             {
-                float a = i * Mathf.PI * 2f / 8f;
-                var ball = Sphere(balls.transform, "Ball_" + i, 0.030f, BallMat);
-                ball.transform.localPosition = new Vector3(0f, Mathf.Sin(a) * 0.13f, Mathf.Cos(a) * 0.13f);
+                for (int i = 0; i < 10; i++)
+                {
+                    float a = i * Mathf.PI * 2f / 10f;
+                    var roller = CylAlongX(rollers.transform, "Roller_" + rollerIdx++, 0.09f, 0.021f, RollerMat);
+                    roller.transform.localPosition = new Vector3(rowX, Mathf.Sin(a) * 0.128f, Mathf.Cos(a) * 0.128f);
+                }
             }
 
-            // 保持架：两端薄圆盘（简化的架圈，对应“保持架”结构位）
-            var cageA = CylAlongX(bearing.transform, "CageA", 0.025f, 0.135f, CageMat);
-            cageA.transform.localPosition = new Vector3(0f, 0f, -0.055f);
-            var cageB = CylAlongX(bearing.transform, "CageB", 0.025f, 0.135f, CageMat);
-            cageB.transform.localPosition = new Vector3(0f, 0f, 0.055f);
+            // 保持架：两端架圈 + 中隔圈（三片薄圆盘，对应双列结构）
+            var cageA = CylAlongX(bearing.transform, "CageA", 0.02f, 0.138f, CageMat);
+            cageA.transform.localPosition = new Vector3(0f, 0f, -0.075f);
+            var cageMid = CylAlongX(bearing.transform, "CageMid", 0.015f, 0.138f, CageMat);
+            cageMid.transform.localPosition = Vector3.zero;
+            var cageB = CylAlongX(bearing.transform, "CageB", 0.02f, 0.138f, CageMat);
+            cageB.transform.localPosition = new Vector3(0f, 0f, 0.075f);
 
-            // 故障部位标记（默认隐藏）：外圈在上、内圈在下；滚动体故障用 Ball_0 变色
+            // 密封：轴承两端橡胶密封圈
+            var sealA = CylAlongX(bearing.transform, "SealA", 0.025f, 0.115f, SealMat);
+            sealA.transform.localPosition = new Vector3(0f, 0f, -0.095f);
+            var sealB = CylAlongX(bearing.transform, "SealB", 0.025f, 0.115f, SealMat);
+            sealB.transform.localPosition = new Vector3(0f, 0f, 0.095f);
+
+            // 故障部位标记（默认隐藏）：外圈在上、内圈在下；滚动体故障用 Roller_0 变色
             var fOuter = Sphere(bearing.transform, "FaultOuter", 0.028f, FaultMat);
-            fOuter.transform.localPosition = new Vector3(0f, 0.155f, 0f);
+            fOuter.transform.localPosition = new Vector3(0f, 0.16f, 0f);
             fOuter.SetActive(false);
             var fInner = Sphere(bearing.transform, "FaultInner", 0.024f, FaultMat);
             fInner.transform.localPosition = new Vector3(0f, 0.095f, 0f);
