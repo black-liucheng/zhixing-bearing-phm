@@ -1,0 +1,537 @@
+{
+  "generated_at": "2026-12-05",
+  "augmentation": {
+    "probability": 0.5,
+    "per_window_snr_db": [
+      5,
+      10,
+      15
+    ]
+  },
+  "training": {
+    "epochs": 20,
+    "threads": 4,
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "files": [
+      "105.mat",
+      "106.mat",
+      "107.mat",
+      "118.mat",
+      "119.mat",
+      "120.mat",
+      "130.mat",
+      "131.mat",
+      "132.mat",
+      "97.mat",
+      "98.mat",
+      "99.mat"
+    ],
+    "windows": 4493
+  },
+  "evaluation": {
+    "files": [
+      "100.mat",
+      "108.mat",
+      "121.mat",
+      "133.mat"
+    ],
+    "windows": 1660,
+    "noise_seeds": [
+      0,
+      1,
+      2
+    ],
+    "noise_snr_db": [
+      10,
+      5
+    ],
+    "noise_power": "按测试集整体信号功率计算；每对模型收到相同噪声"
+  },
+  "published_best": {
+    "clean": [
+      {
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "false_alarm_rate": 0.0,
+        "miss_rate": 0.0
+      }
+    ],
+    "10dB": [
+      {
+        "noise_seed": 0,
+        "accuracy": 0.8602,
+        "macro_f1": 0.6766,
+        "false_alarm_rate": 0.0,
+        "miss_rate": 0.0
+      },
+      {
+        "noise_seed": 1,
+        "accuracy": 0.8596,
+        "macro_f1": 0.6743,
+        "false_alarm_rate": 0.0,
+        "miss_rate": 0.0
+      },
+      {
+        "noise_seed": 2,
+        "accuracy": 0.8602,
+        "macro_f1": 0.6766,
+        "false_alarm_rate": 0.0,
+        "miss_rate": 0.0
+      }
+    ],
+    "5dB": [
+      {
+        "noise_seed": 0,
+        "accuracy": 0.2886,
+        "macro_f1": 0.3231,
+        "false_alarm_rate": 0.9979,
+        "miss_rate": 0.0
+      },
+      {
+        "noise_seed": 1,
+        "accuracy": 0.2898,
+        "macro_f1": 0.3242,
+        "false_alarm_rate": 0.9958,
+        "miss_rate": 0.0
+      },
+      {
+        "noise_seed": 2,
+        "accuracy": 0.2892,
+        "macro_f1": 0.3237,
+        "false_alarm_rate": 0.9968,
+        "miss_rate": 0.0
+      }
+    ]
+  },
+  "runs": [
+    {
+      "train_seed": 42,
+      "clean_training": {
+        "weights": "noise_experiment_clean_training_42.pt",
+        "metrics": {
+          "clean": [
+            {
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ],
+          "10dB": [
+            {
+              "noise_seed": 0,
+              "accuracy": 0.8633,
+              "macro_f1": 0.6876,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 1,
+              "accuracy": 0.862,
+              "macro_f1": 0.6823,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 2,
+              "accuracy": 0.8602,
+              "macro_f1": 0.6761,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ],
+          "5dB": [
+            {
+              "noise_seed": 0,
+              "accuracy": 0.2873,
+              "macro_f1": 0.3215,
+              "false_alarm_rate": 1.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 1,
+              "accuracy": 0.2886,
+              "macro_f1": 0.3231,
+              "false_alarm_rate": 0.9979,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 2,
+              "accuracy": 0.2873,
+              "macro_f1": 0.321,
+              "false_alarm_rate": 1.0,
+              "miss_rate": 0.0
+            }
+          ]
+        }
+      },
+      "noise_augmented": {
+        "weights": "noise_experiment_noise_augmented_42.pt",
+        "metrics": {
+          "clean": [
+            {
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ],
+          "10dB": [
+            {
+              "noise_seed": 0,
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 1,
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 2,
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ],
+          "5dB": [
+            {
+              "noise_seed": 0,
+              "accuracy": 0.994,
+              "macro_f1": 0.9895,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 1,
+              "accuracy": 0.9922,
+              "macro_f1": 0.9863,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 2,
+              "accuracy": 0.991,
+              "macro_f1": 0.9842,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "train_seed": 43,
+      "clean_training": {
+        "weights": "noise_experiment_clean_training_43.pt",
+        "metrics": {
+          "clean": [
+            {
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ],
+          "10dB": [
+            {
+              "noise_seed": 0,
+              "accuracy": 0.7849,
+              "macro_f1": 0.6519,
+              "false_alarm_rate": 0.1426,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 1,
+              "accuracy": 0.7964,
+              "macro_f1": 0.6543,
+              "false_alarm_rate": 0.1204,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 2,
+              "accuracy": 0.7892,
+              "macro_f1": 0.6504,
+              "false_alarm_rate": 0.1331,
+              "miss_rate": 0.0
+            }
+          ],
+          "5dB": [
+            {
+              "noise_seed": 0,
+              "accuracy": 0.2873,
+              "macro_f1": 0.3219,
+              "false_alarm_rate": 1.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 1,
+              "accuracy": 0.2873,
+              "macro_f1": 0.3219,
+              "false_alarm_rate": 1.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 2,
+              "accuracy": 0.2873,
+              "macro_f1": 0.3219,
+              "false_alarm_rate": 1.0,
+              "miss_rate": 0.0
+            }
+          ]
+        }
+      },
+      "noise_augmented": {
+        "weights": "noise_experiment_noise_augmented_43.pt",
+        "metrics": {
+          "clean": [
+            {
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ],
+          "10dB": [
+            {
+              "noise_seed": 0,
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 1,
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 2,
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ],
+          "5dB": [
+            {
+              "noise_seed": 0,
+              "accuracy": 0.9964,
+              "macro_f1": 0.9937,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 1,
+              "accuracy": 0.9928,
+              "macro_f1": 0.9874,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 2,
+              "accuracy": 0.997,
+              "macro_f1": 0.9947,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "train_seed": 44,
+      "clean_training": {
+        "weights": "noise_experiment_clean_training_44.pt",
+        "metrics": {
+          "clean": [
+            {
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ],
+          "10dB": [
+            {
+              "noise_seed": 0,
+              "accuracy": 0.9807,
+              "macro_f1": 0.966,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 1,
+              "accuracy": 0.9771,
+              "macro_f1": 0.9595,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 2,
+              "accuracy": 0.9801,
+              "macro_f1": 0.9647,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ],
+          "5dB": [
+            {
+              "noise_seed": 0,
+              "accuracy": 0.2873,
+              "macro_f1": 0.3219,
+              "false_alarm_rate": 1.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 1,
+              "accuracy": 0.2873,
+              "macro_f1": 0.3219,
+              "false_alarm_rate": 1.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 2,
+              "accuracy": 0.2873,
+              "macro_f1": 0.3219,
+              "false_alarm_rate": 1.0,
+              "miss_rate": 0.0
+            }
+          ]
+        }
+      },
+      "noise_augmented": {
+        "weights": "noise_experiment_noise_augmented_44.pt",
+        "metrics": {
+          "clean": [
+            {
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ],
+          "10dB": [
+            {
+              "noise_seed": 0,
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 1,
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 2,
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ],
+          "5dB": [
+            {
+              "noise_seed": 0,
+              "accuracy": 0.9988,
+              "macro_f1": 0.9979,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 1,
+              "accuracy": 0.9976,
+              "macro_f1": 0.9958,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            },
+            {
+              "noise_seed": 2,
+              "accuracy": 0.9988,
+              "macro_f1": 0.9979,
+              "false_alarm_rate": 0.0,
+              "miss_rate": 0.0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "summary": {
+    "published_best": {
+      "clean": {
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "false_alarm_rate": 0.0,
+        "miss_rate": 0.0
+      },
+      "10dB": {
+        "accuracy": 0.86,
+        "macro_f1": 0.6758,
+        "false_alarm_rate": 0.0,
+        "miss_rate": 0.0
+      },
+      "5dB": {
+        "accuracy": 0.2892,
+        "macro_f1": 0.3237,
+        "false_alarm_rate": 0.9968,
+        "miss_rate": 0.0
+      }
+    },
+    "clean_training": {
+      "clean": {
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "false_alarm_rate": 0.0,
+        "miss_rate": 0.0
+      },
+      "10dB": {
+        "accuracy": 0.8771,
+        "macro_f1": 0.7659,
+        "false_alarm_rate": 0.044,
+        "miss_rate": 0.0
+      },
+      "5dB": {
+        "accuracy": 0.2874,
+        "macro_f1": 0.3219,
+        "false_alarm_rate": 0.9998,
+        "miss_rate": 0.0
+      }
+    },
+    "noise_augmented": {
+      "clean": {
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "false_alarm_rate": 0.0,
+        "miss_rate": 0.0
+      },
+      "10dB": {
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "false_alarm_rate": 0.0,
+        "miss_rate": 0.0
+      },
+      "5dB": {
+        "accuracy": 0.9954,
+        "macro_f1": 0.9919,
+        "false_alarm_rate": 0.0,
+        "miss_rate": 0.0
+      }
+    }
+  }
+}
