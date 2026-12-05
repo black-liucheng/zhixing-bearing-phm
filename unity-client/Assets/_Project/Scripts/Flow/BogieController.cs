@@ -21,6 +21,7 @@ namespace Zhixing.Flow
         public AxleBoxPart CurrentBox { get; private set; }
         public CaseData CurrentCase { get; private set; }
         public bool IsRunning { get; private set; }
+        internal bool KeepFirstCasePerPosition { get; set; }
 
         /// <summary>选中变化（轴箱、案例数据）。UI 面板监听这个事件刷新。</summary>
         public event Action<AxleBoxPart, CaseData> SelectionChanged;
@@ -58,6 +59,7 @@ namespace Zhixing.Flow
 
             foreach (var c in list.cases)
             {
+                if (KeepFirstCasePerPosition && _byPosition.ContainsKey(c.position)) continue;
                 _byPosition[c.position] = c;
                 if (boxByPos.TryGetValue(c.position, out var box))
                 {
@@ -77,7 +79,7 @@ namespace Zhixing.Flow
 
         public void Select(AxleBoxPart box)
         {
-            if (box == null) return;
+            if (box == null || IsRunning) return;
             if (!_byPosition.TryGetValue(box.position, out var data))
             {
                 Debug.LogWarning("[BogieController] 该轴箱没有对应案例：" + box.position);
@@ -108,6 +110,15 @@ namespace Zhixing.Flow
             return data;
         }
 
+        internal void SelectCase(CaseData data)
+        {
+            if (IsRunning || CurrentBox == null || data == null || data.position != CurrentBox.position) return;
+            _byPosition[data.position] = data;
+            CurrentBox.SetLevel(data.level);
+            CurrentBox.HighlightFault(data.label_pred);
+            Select(CurrentBox);
+        }
+
         /// <summary>「运行诊断」入口：延迟 diagnoseDelay 秒后触发 DiagnosisCompleted。UI 阶段给按钮接这里。</summary>
         [ContextMenu("运行诊断（模拟）")]
         public void RunDiagnosis()
@@ -123,14 +134,15 @@ namespace Zhixing.Flow
 
         IEnumerator DoDiagnosis()
         {
+            var diagnosed = CurrentCase;
             IsRunning = true;
             Debug.Log("[BogieController] 运行诊断…（" + diagnoseDelay + " 秒模拟，结果来自本地 cases.json，不联网）");
             yield return new WaitForSeconds(diagnoseDelay);
             IsRunning = false;
-            DiagnosisCompleted?.Invoke(CurrentCase);
-            Debug.Log("[BogieController] 诊断完成：" + CurrentCase.PredCN
-                + "，置信度 " + CurrentCase.confidence.ToString("0.000")
-                + "，等级 " + CurrentCase.LevelCN);
+            DiagnosisCompleted?.Invoke(diagnosed);
+            Debug.Log("[BogieController] 诊断完成：" + diagnosed.PredCN
+                + "，置信度 " + diagnosed.confidence.ToString("0.000")
+                + "，等级 " + diagnosed.LevelCN);
         }
     }
 }

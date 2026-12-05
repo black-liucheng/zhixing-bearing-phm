@@ -21,6 +21,16 @@
 3. 首次打开会生成 `Library/`（1～2 GB，已被 .gitignore 忽略，不用提交）。
 4. 打开 `Assets/_Project/Scenes/` 里的场景，按 Play。
 
+### 巡检演示
+
+打开 `Assets/_Project/Scenes/InspectionDemo.unity` 并按 Play。点击「开始任务」，选中 `2R`，再依次点「运行诊断」「立即扣修」「立即」「提交处置并查看工单」。诊断页可切换三张振动特征图，并打开轴承近景查看故障部位。其余三个轴箱也可独立查看诊断。
+
+同一轴箱有多个离线案例时，可在运行诊断前切换，例如 1R 的警告案例和 2L 的关注案例。默认使用案例文件中该位置的首条记录。
+
+「智行 → 巡检演示 → 打包 Windows 64 位」会把程序及数据打包到仓库根目录的 `Build/BearingPHM/`。分发时压缩整个目录。案例、图片和评分配置分别来自 `StreamingAssets/cases.json`、`img/` 和 `score.json`，工单日期是离线样例日期。若涂李康更新 `unity方案/score.json`，将同一份配置同步到 `StreamingAssets/score.json` 再打包。
+
+模型来自项目现有的 [Blender 源文件](../工创赛方针/轴箱轴承模型_v1.blend)。使用 Blender 打开源文件，以后台模式执行 [导出脚本](../工创赛方针/export_tuanjie_model.py)，生成 `Assets/_Project/Models/InspectionBogie.fbx`。FBX 由团结引擎直接导入。模型结构参考 [SKF《铁路技术手册》](https://cdn.skfmediahub.skf.com/api/public/0901d196802753c5/pdf_preview_medium/0901d196802753c5_pdf_preview_medium.pdf#page=43) 和 [转臂定位轴箱结构示意](https://patentimages.storage.googleapis.com/6b/57/b3/eaf7310101169c/CN204674607U.pdf)，用于比赛的结构和故障部位展示。
+
 **不要把工程建在仓库外面。** 工程必须就在 `unity-client/`，否则场景和脚本对不上。
 
 ## 目录约定

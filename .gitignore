@@ -18,6 +18,7 @@ __pycache__/
 venv/
 *.log
 *.mat
+!/unity-client/Assets/_Project/Materials/*.mat
 *.h5
 *.npy
 
