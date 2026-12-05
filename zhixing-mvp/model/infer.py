@@ -54,7 +54,7 @@ def main():
     label, conf, probs = predict(x)
 
     # 与 export_cases.py 共用同一份特征实现，避免两处各算一遍、bpfo_amp 被写成 0
-    from export_cases import RPM_BY_LOAD, features as compute_features
+    from export_cases import RPM_BY_LOAD, case_provenance, features as compute_features
 
     rpm = RPM_BY_LOAD.get(int(meta.get("load_hp", 0)), 1797)
     fs = int(meta.get("sampling_rate", 12000))
@@ -67,6 +67,7 @@ def main():
         "confidence": round(conf, 4),
         "probs": {k: round(v, 4) for k, v in probs.items()},
         "features": compute_features(x, rpm, fs),
+        "provenance": case_provenance(meta),
     }
     dst = os.path.join(ROOT, "data", "results", args.case + ".json")
     with open(dst, "w", encoding="utf-8", newline="\n") as f:

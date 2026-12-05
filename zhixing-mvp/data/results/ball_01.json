@@ -14,5 +14,11 @@
     "rms": 0.1491,
     "kurtosis": 3.188,
     "bpfo_amp": 0.1086
+  },
+  "provenance": {
+    "dataset": "CWRU",
+    "record": 121,
+    "synthetic": false,
+    "description": "CWRU 121.mat 驱动端振动窗口"
   }
 }

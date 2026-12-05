@@ -3,6 +3,7 @@
 // 放在 Assets/_Project/Scripts/Data/ 下。
 
 using System;
+using System.Globalization;
 
 namespace Zhixing.Data
 {
@@ -42,6 +43,15 @@ namespace Zhixing.Data
     }
 
     [Serializable]
+    public class CaseProvenance
+    {
+        public string dataset;
+        public int record;
+        public bool synthetic;
+        public string description;
+    }
+
+    [Serializable]
     public class CaseData
     {
         public string case_id;
@@ -51,6 +61,7 @@ namespace Zhixing.Data
         public float confidence;
         public Probs probs;
         public Features features;
+        public CaseProvenance provenance;
         public string level;
         public string reason;
         public WorkOrder workorder;
@@ -60,6 +71,15 @@ namespace Zhixing.Data
         public string PredCN { get { return LabelCN.Of(label_pred); } }
         public string TrueCN { get { return LabelCN.Of(label_true); } }
         public string LevelCN { get { return LabelCN.LevelOf(level); } }
+        public string ConfidenceText { get { return (confidence * 100f).ToString("F2", CultureInfo.InvariantCulture) + "%"; } }
+        public string SourceCN
+        {
+            get
+            {
+                if (provenance == null) return "来源未记录";
+                return provenance.synthetic ? "基于 CWRU 的加噪演示样本" : "CWRU 原始记录窗口";
+            }
+        }
 
         public float ProbOf(string key)
         {
@@ -76,9 +96,25 @@ namespace Zhixing.Data
     }
 
     [Serializable]
+    public class CaseBinding
+    {
+        public string position;
+        public string case_id;
+    }
+
+    [Serializable]
+    public class CaseScenario
+    {
+        public string id;
+        public string name;
+        public CaseBinding[] bindings;
+    }
+
+    [Serializable]
     public class CaseList
     {
         public string generated_at;
+        public CaseScenario scenario;
         public CaseData[] cases;
     }
 

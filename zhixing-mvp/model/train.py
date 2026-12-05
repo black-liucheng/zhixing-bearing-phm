@@ -122,8 +122,8 @@ class BearingCNN(nn.Module):
         return self.fc(self.net(x).squeeze(-1))
 
 
-def train_model(X, y, tr, epochs=20):
-    """训练一个 BearingCNN。抽成函数，train.py 与 model/cross_split.py 共用。"""
+def train_model(X, y, tr, epochs=20, augment=None):
+    """训练 BearingCNN。可对训练批次应用增强，评估路径使用原有输入。"""
     net = BearingCNN()
     opt = torch.optim.Adam(net.parameters(), lr=1e-3)
     lossf = nn.CrossEntropyLoss()
@@ -134,7 +134,10 @@ def train_model(X, y, tr, epochs=20):
         total = 0.0
         for i in range(0, len(perm), 64):
             b = tr[perm[i:i + 64]]
-            xb = torch.from_numpy(X[b])
+            batch = X[b]
+            if augment is not None:
+                batch = augment(batch)
+            xb = torch.from_numpy(batch)
             yb = torch.from_numpy(y[b])
             opt.zero_grad()
             out = net(xb)

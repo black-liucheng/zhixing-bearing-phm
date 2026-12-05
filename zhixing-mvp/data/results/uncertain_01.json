@@ -14,5 +14,11 @@
     "rms": 0.6671,
     "kurtosis": 6.22,
     "bpfo_amp": 0.2885
+  },
+  "provenance": {
+    "dataset": "CWRU-derived",
+    "record": 132,
+    "synthetic": true,
+    "description": "CWRU 132.mat 第 30 号窗口 + 4 dB 高斯白噪声（seed=10），用于演示低置信度转人工复核"
   }
 }

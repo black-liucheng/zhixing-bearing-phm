@@ -1,7 +1,7 @@
 {
-  "version": "1.0",
-  "updated": "2026-11-25",
-  "note": "前端只读 data/results/*.json。改字段必须先在群里公告，并把 version 加 0.1。",
+  "version": "1.1",
+  "updated": "2026-12-05",
+  "note": "单例调试读取 data/results/*.json。巡检读取同一次发布的场次包。网页的 demo 接口隐藏真值，供结算使用的 review 接口返回真值和详细来源。",
   "fields": {
     "case_id": { "type": "string", "example": "outer_01", "owner": "吴宣" },
     "position": { "type": "string", "enum": ["1L", "1R", "2L", "2R"], "owner": "吴宣" },
@@ -10,8 +10,14 @@
     "confidence": { "type": "number", "range": [0, 1], "owner": "刘晨" },
     "probs": { "type": "object", "keys": ["normal", "inner", "outer", "ball"], "owner": "刘晨" },
     "features": { "type": "object", "keys": ["rms", "kurtosis", "bpfo_amp"], "owner": "刘晨" },
+    "provenance": { "type": "object", "keys": ["dataset", "record", "synthetic", "description"], "owner": "刘晨" },
     "level": { "type": "string", "enum": ["normal", "attention", "warning", "severe"], "owner": "涂李康" },
     "reason": { "type": "string", "owner": "涂李康" },
     "workorder": { "type": "object", "keys": ["id", "position", "action", "deadline", "status"], "owner": "涂李康" }
+  },
+  "bundle": {
+    "scenario": { "type": "object", "keys": ["id", "name", "bindings"] },
+    "binding": { "type": "object", "keys": ["position", "case_id"] },
+    "cases": { "type": "array" }
   }
 }

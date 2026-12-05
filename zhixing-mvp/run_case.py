@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
 from model.infer import load_wave, predict  # noqa: E402
-from export_cases import RPM_BY_LOAD, features  # noqa: E402
+from export_cases import RPM_BY_LOAD, case_provenance, features  # noqa: E402
 
 
 def run_case(case_id, with_images=True, sync_unity=True):
@@ -45,6 +45,7 @@ def run_case(case_id, with_images=True, sync_unity=True):
         "confidence": round(conf, 4),
         "probs": {k: round(v, 4) for k, v in probs.items()},
         "features": features(x, rpm, fs),
+        "provenance": case_provenance(meta),
     }
 
     dst = os.path.join(ROOT, "data", "results", case_id + ".json")

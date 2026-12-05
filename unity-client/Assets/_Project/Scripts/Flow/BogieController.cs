@@ -45,8 +45,8 @@ namespace Zhixing.Flow
                 Debug.LogError("[BogieController] 缺少 CaseLoader 组件");
                 return;
             }
-            var list = loader.Load();
-            if (list == null) return;
+            var cases = loader.LoadActiveCases();
+            if (cases == null) return;
 
             _byPosition.Clear();
             var boxByPos = new Dictionary<string, AxleBoxPart>();
@@ -56,7 +56,7 @@ namespace Zhixing.Flow
                     boxByPos[b.position] = b;
             }
 
-            foreach (var c in list.cases)
+            foreach (var c in cases)
             {
                 _byPosition[c.position] = c;
                 if (boxByPos.TryGetValue(c.position, out var box))
@@ -118,19 +118,19 @@ namespace Zhixing.Flow
                 Debug.LogWarning("[BogieController] 请先选中一个轴箱再诊断");
                 return;
             }
-            StartCoroutine(DoDiagnosis());
+            StartCoroutine(DoDiagnosis(CurrentCase));
         }
 
-        IEnumerator DoDiagnosis()
+        IEnumerator DoDiagnosis(CaseData requestedCase)
         {
             IsRunning = true;
             Debug.Log("[BogieController] 运行诊断…（" + diagnoseDelay + " 秒模拟，结果来自本地 cases.json，不联网）");
             yield return new WaitForSeconds(diagnoseDelay);
             IsRunning = false;
-            DiagnosisCompleted?.Invoke(CurrentCase);
-            Debug.Log("[BogieController] 诊断完成：" + CurrentCase.PredCN
-                + "，置信度 " + CurrentCase.confidence.ToString("0.000")
-                + "，等级 " + CurrentCase.LevelCN);
+            DiagnosisCompleted?.Invoke(requestedCase);
+            Debug.Log("[BogieController] 诊断完成：" + requestedCase.PredCN
+                + "，置信度 " + requestedCase.ConfidenceText
+                + "，等级 " + requestedCase.LevelCN);
         }
     }
 }

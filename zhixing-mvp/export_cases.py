@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """导出 Unity 端读取的 cases.json（F4 最后一环）。
 
-一次导出三份、字段完全一致，避免三处各写各的：
+一次导出网页和 Unity 共用的场次，同时保留单例结果：
 
     zhixing-mvp/data/results/<case>.json            契约里的单例结果（server.py 读它）
+    zhixing-mvp/data/demo_cases.json                 网页巡检场次
     unity方案/cases.json                            方案目录留档
     unity-client/Assets/StreamingAssets/cases.json   Unity 实际读的那份
 
@@ -12,7 +13,7 @@
 
 用法：
     python export_cases.py                       # 导出 data/cases 下全部案例
-    python export_cases.py --cases normal_01     # 只导一个
+    python export_cases.py --cases normal_01     # 仅更新指定单例，不发布场次
     python export_cases.py --data D:\\data\\CWRU  # 指定数据集目录
 
 前置：先训练出 model/best.pt
@@ -23,6 +24,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 from datetime import date
 
 import numpy as np
@@ -36,11 +38,13 @@ from rules.workorder import make_order  # noqa: E402
 
 CASES_DIR = os.path.join(ROOT, "data", "cases")
 RESULTS_DIR = os.path.join(ROOT, "data", "results")
+SCENARIO_PATH = os.path.join(ROOT, "data", "scenario.json")
 IMG_DIR = os.path.join(ROOT, "web", "img")
 MODEL_PATH = os.path.join(ROOT, "model", "best.pt")
 
 REPO_ROOT = os.path.dirname(ROOT)
 OUT_CASES = [
+    os.path.join(ROOT, "data", "demo_cases.json"),
     os.path.join(REPO_ROOT, "unity方案", "cases.json"),
     os.path.join(REPO_ROOT, "unity-client", "Assets", "StreamingAssets", "cases.json"),
 ]
@@ -52,6 +56,8 @@ BASE_RECORD = {"normal": 97, "inner": 105, "ball": 118, "outer": 130}
 RPM_BY_LOAD = {0: 1797, 1: 1772, 2: 1750, 3: 1730}
 # 驱动端 6205-2RS 轴承的外圈通过频率倍频（BPFO / 转频）
 BPFO_RATIO = 3.5848
+POSITIONS = ("1L", "1R", "2L", "2R")
+IMAGE_KINDS = ("wave", "cwt", "envelope")
 
 
 def case_ids():
@@ -71,6 +77,17 @@ def record_of(meta):
     return base + int(meta.get("load_hp", 0))
 
 
+def case_provenance(meta):
+    synthetic = bool(meta.get("synthetic", False))
+    record = record_of(meta)
+    return {
+        "dataset": meta.get("dataset", "CWRU"),
+        "record": record,
+        "synthetic": synthetic,
+        "description": meta.get("source") or "CWRU %d.mat 驱动端振动窗口" % record,
+    }
+
+
 def load_wave(cid, meta, data_root):
     """取该案例的 1024 点振动窗口。
 
@@ -82,6 +99,8 @@ def load_wave(cid, meta, data_root):
         x = np.loadtxt(wave_path, delimiter=",").ravel().astype(np.float32)
         return x, wave_path
 
+    if meta.get("synthetic"):
+        raise FileNotFoundError("缺少固定加噪波形 %s，需恢复该案例的 wave.csv" % wave_path)
     mat = os.path.join(data_root, "%d.mat" % record_of(meta))
     if not os.path.exists(mat):
         raise FileNotFoundError(
@@ -140,21 +159,36 @@ def features(x, rpm, fs):
     return {"rms": round(rms, 4), "kurtosis": round(kurt, 3), "bpfo_amp": round(bpfo_amp, 4)}
 
 
-def ensure_images(cid):
-    """确认三张图存在，并把它们同步到 Unity 的 StreamingAssets/img/。"""
-    names = ["%s_%s.png" % (cid, k) for k in ("wave", "cwt", "envelope")]
-    missing = [n for n in names if not os.path.exists(os.path.join(IMG_DIR, n))]
-    if missing:
-        raise FileNotFoundError("缺图片：%s（先跑出图脚本，或从 web/img 补齐）" % ", ".join(missing))
+def case_images(cid):
+    images = {kind: "img/%s_%s.png" % (cid, kind) for kind in IMAGE_KINDS}
+    for relative in images.values():
+        path = os.path.join(IMG_DIR, os.path.basename(relative))
+        with open(path, "rb") as f:
+            if f.read(8) != b"\x89PNG\r\n\x1a\n":
+                raise ValueError("图片不是 PNG：%s" % path)
+    return images
 
-    dst_dir = os.path.join(UNITY_STREAMING, "img")
-    os.makedirs(dst_dir, exist_ok=True)
-    for n in names:
-        src, dst = os.path.join(IMG_DIR, n), os.path.join(dst_dir, n)
-        if not os.path.exists(dst) or os.path.getmtime(src) > os.path.getmtime(dst):
-            shutil.copy2(src, dst)
-    return {"wave": "img/%s_wave.png" % cid, "cwt": "img/%s_cwt.png" % cid,
-            "envelope": "img/%s_envelope.png" % cid}
+
+def load_scenario(cases):
+    with open(SCENARIO_PATH, encoding="utf-8") as f:
+        scenario = json.load(f)
+    if not isinstance(scenario, dict) or not scenario.get("id") or not scenario.get("name"):
+        raise ValueError("场次缺少 id 或 name")
+    bindings = scenario.get("bindings")
+    if not isinstance(bindings, list) or not all(isinstance(b, dict) for b in bindings):
+        raise ValueError("场次 bindings 必须是轴箱绑定列表")
+    positions = [b.get("position") for b in bindings]
+    if len(positions) != len(POSITIONS) or any(positions.count(p) != 1 for p in POSITIONS):
+        raise ValueError("场次必须各绑定一次 1L、1R、2L、2R")
+    by_id = {c["case_id"]: c for c in cases}
+    for b in bindings:
+        case = by_id.get(b.get("case_id"))
+        if case is None:
+            raise ValueError("轴箱 %s 引用了不存在的案例 %s" % (b["position"], b.get("case_id")))
+        if case["position"] != b["position"]:
+            raise ValueError("案例 %s 的位置为 %s，不能绑定到 %s"
+                             % (case["case_id"], case["position"], b["position"]))
+    return scenario
 
 
 def build_case(net, cid, data_root):
@@ -175,29 +209,40 @@ def build_case(net, cid, data_root):
         "confidence": round(conf, 4),
         "probs": probs,
         "features": features(x, rpm, fs),
+        "provenance": case_provenance(meta),
     }
     full = dict(core)
     full.update(decide(core))
     full["workorder"] = make_order(full, full["level"])
-    full["images"] = ensure_images(cid)
+    full["images"] = case_images(cid)
     return core, full
 
 
 def write_json(path, obj):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(obj, f, ensure_ascii=False, indent=2)
-        f.write("\n")
+    fd, temporary = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def main():
     ap = argparse.ArgumentParser(description="导出 cases.json（真实推理结果）")
     ap.add_argument("--data", default=os.environ.get("CWRU_ROOT", r"D:\data\CWRU"),
                     help="CWRU 原始 .mat 目录，默认取 CWRU_ROOT 环境变量")
-    ap.add_argument("--cases", nargs="*", default=None, help="只导指定案例 id")
+    ap.add_argument("--cases", nargs="+", help="只更新指定单例，保留已发布场次")
     args = ap.parse_args()
 
-    ids = args.cases or case_ids()
+    available = case_ids()
+    ids = list(dict.fromkeys(args.cases)) if args.cases else available
+    unknown = [cid for cid in ids if cid not in available]
+    if unknown:
+        ap.error("未知案例：" + "、".join(unknown))
     net = load_model()
 
     cores, fulls, failed = [], [], []
@@ -217,32 +262,46 @@ def main():
               % (cid, core["label_pred"], core["confidence"], full["level"],
                  full["workorder"]["action"], mark))
 
-    if not cores:
-        print("\n没有任何案例成功，未写出 cases.json")
-        return 1
-
-    for c in cores:
-        write_json(os.path.join(RESULTS_DIR, c["case_id"] + ".json"), c)
-
-    payload = {
-        "generated_at": date.today().isoformat(),
-        "note": "由 zhixing-mvp/export_cases.py 从 CWRU 真实振动导出，规则只在 Python 里实现一份。演示前重跑本脚本，日期会自动更新。",
-        "cases": fulls,
-    }
-    for path in OUT_CASES:
-        write_json(path, payload)
-
-    print("\n写出：")
-    written = [os.path.join(RESULTS_DIR, "%s.json" % c["case_id"]) for c in cores]
-    for path in written + OUT_CASES:
-        print("  ", os.path.relpath(path, REPO_ROOT))
-    hit = sum(1 for c in cores if c["label_pred"] == c["label_true"])
-    print("\n%d/%d 案例预测正确" % (hit, len(cores)))
     if failed:
-        print("失败 %d 个：" % len(failed))
+        print("\n失败 %d 个，已保留上次发布结果：" % len(failed))
         for cid, err in failed:
             print("  %s -> %s" % (cid, err))
         return 1
+    if not cores:
+        print("\n没有案例可导出")
+        return 1
+
+    if args.cases is None:
+        try:
+            scenario = load_scenario(fulls)
+        except (OSError, ValueError, TypeError) as e:
+            print("\n场次校验失败，已保留上次发布结果：%s" % e)
+            return 1
+        payload = {
+            "generated_at": date.today().isoformat(),
+            "note": "由 zhixing-mvp/export_cases.py 导出。包含 CWRU 记录和基于记录构造的加噪案例。",
+            "scenario": scenario,
+            "cases": fulls,
+        }
+        dst_dir = os.path.join(UNITY_STREAMING, "img")
+        os.makedirs(dst_dir, exist_ok=True)
+        for case in fulls:
+            for relative in case["images"].values():
+                name = os.path.basename(relative)
+                shutil.copy2(os.path.join(IMG_DIR, name), os.path.join(dst_dir, name))
+        for path in OUT_CASES:
+            write_json(path, payload)
+
+    written = []
+    for c in cores:
+        path = os.path.join(RESULTS_DIR, c["case_id"] + ".json")
+        write_json(path, c)
+        written.append(path)
+    print("\n写出：")
+    for path in written + (OUT_CASES if args.cases is None else []):
+        print("  ", os.path.relpath(path, REPO_ROOT))
+    hit = sum(1 for c in cores if c["label_pred"] == c["label_true"])
+    print("\n%d/%d 案例预测正确" % (hit, len(cores)))
     return 0
 
 

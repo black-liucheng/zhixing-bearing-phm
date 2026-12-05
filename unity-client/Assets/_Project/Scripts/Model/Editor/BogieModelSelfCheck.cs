@@ -235,7 +235,7 @@ public static class BogieModelSelfCheck
         var root = new GameObject("SelfCheckGameRoot");
         try
         {
-            root.AddComponent<CaseLoader>();
+            var loader = root.AddComponent<CaseLoader>();
             var bogie = root.AddComponent<BogieController>();
             BogieBuilder.Build(root.transform);
             bogie.ApplyCases();
@@ -256,16 +256,28 @@ public static class BogieModelSelfCheck
                 Color want = LevelPalette.Of(caseData.level);
                 Check(Mathf.Abs(want.r - c.r) < 0.001f && Mathf.Abs(want.g - c.g) < 0.001f && Mathf.Abs(want.b - c.b) < 0.001f,
                     "颜色：" + pos + " = " + caseData.level + "（" + caseData.LevelCN + "）");
+                CheckFault(part, caseData.label_pred);
             }
 
-            CheckFault("1R", "ball", "Bearing/Rollers/Roller_0");
-            CheckFault("2L", "inner", "Bearing/FaultInner");
-            CheckFault("2R", "outer", "Bearing/FaultOuter");
-            CheckFault("1L", "normal", null);
+            var scenario = loader.Load()?.scenario;
+            if (scenario != null)
+            {
+                foreach (var binding in scenario.bindings)
+                    Check(bogie.FindCaseByPosition(binding.position)?.case_id == binding.case_id,
+                        "场次绑定：" + binding.position + " = " + binding.case_id);
+            }
+
+            var sample = root.transform.Find("BogieRoot/AxleBox_1R").GetComponent<AxleBoxPart>();
+            foreach (string label in new[] { "ball", "inner", "outer", "normal" })
+            {
+                sample.HighlightFault(label);
+                CheckFault(sample, label);
+            }
 
             bogie.SelectDefault();
             Check(bogie.CurrentBox != null && bogie.CurrentBox.position == "1L", "默认选中：1L");
-            Check(bogie.CurrentCase != null && bogie.CurrentCase.case_id == "normal_01", "默认案例：normal_01");
+            Check(bogie.CurrentCase == bogie.FindCaseByPosition("1L") && bogie.CurrentCase != null,
+                "默认案例：场次的 1L");
         }
         finally
         {
@@ -273,21 +285,15 @@ public static class BogieModelSelfCheck
         }
     }
 
-    static void CheckFault(string pos, string expected, string markerPath)
+    static void CheckFault(AxleBoxPart part, string expected)
     {
-        var box = GameObject.Find("SelfCheckGameRoot").transform.Find("BogieRoot/AxleBox_" + pos);
-        if (box == null) { Check(false, "故障标记：" + pos); return; }
-        if (markerPath == null)
-        {
-            var fo = box.Find("Bearing/FaultOuter");
-            var fi = box.Find("Bearing/FaultInner");
-            var r0 = box.Find("Bearing/Rollers/Roller_0").GetComponent<Renderer>();
-            Check(!fo.gameObject.activeSelf && !fi.gameObject.activeSelf
-                && r0.sharedMaterial != BogieBuilder.FaultMat, "故障标记：" + pos + "（normal）无高亮");
-            return;
-        }
-        var marker = box.Find(markerPath);
-        bool ok = marker.GetComponent<Renderer>().sharedMaterial == BogieBuilder.FaultMat;
-        Check(ok, "故障标记：" + pos + "（" + expected + "）" + markerPath + " 变红");
+        var outer = part.transform.Find("Bearing/FaultOuter");
+        var inner = part.transform.Find("Bearing/FaultInner");
+        var roller = part.transform.Find("Bearing/Rollers/Roller_0")?.GetComponent<Renderer>();
+        bool ok = outer != null && inner != null && roller != null
+            && outer.gameObject.activeSelf == (expected == "outer")
+            && inner.gameObject.activeSelf == (expected == "inner")
+            && (roller.sharedMaterial == BogieBuilder.FaultMat) == (expected == "ball");
+        Check(ok, "故障标记：" + part.position + "（" + expected + "）");
     }
 }

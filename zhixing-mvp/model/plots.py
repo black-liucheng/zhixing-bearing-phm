@@ -52,7 +52,7 @@ def load_case(case_id):
     x = np.loadtxt(path, delimiter=",").ravel().astype(np.float64)
     fs = int(meta.get("sampling_rate", 12000))
     rpm = RPM_BY_LOAD.get(int(meta.get("load_hp", 0)), 1797)
-    return meta, x, fs, rpm
+    return x, fs, rpm
 
 
 def style(ax, title, xlabel, ylabel):
@@ -63,13 +63,13 @@ def style(ax, title, xlabel, ylabel):
     ax.grid(alpha=0.25, linewidth=0.5)
 
 
-def draw_wave(ax, x, fs, case_id, meta):
+def draw_wave(ax, x, fs):
     t = np.arange(len(x)) / fs * 1000.0
     ax.plot(t, x, color="#2563eb", linewidth=0.7)
-    style(ax, "%s 原始波形（%s）" % (case_id, meta.get("label", "")), "时间 / ms", "幅值")
+    style(ax, "时域波形", "时间 / ms", "幅值")
 
 
-def draw_cwt(ax, x, fs, case_id):
+def draw_cwt(ax, x, fs):
     import pywt
 
     xc = (x - x.mean()) / (x.std() + 1e-12)
@@ -81,10 +81,10 @@ def draw_cwt(ax, x, fs, case_id):
     ax.imshow(mag, aspect="auto", cmap="jet", origin="lower",
               extent=[0, t_end, freqs.min(), freqs.max()])
     ax.set_yscale("log")
-    style(ax, "%s CWT 时频图" % case_id, "时间 / ms", "频率 / Hz")
+    style(ax, "CWT 时频图", "时间 / ms", "频率 / Hz")
 
 
-def draw_envelope(ax, x, fs, case_id, rpm):
+def draw_envelope(ax, x, fs, rpm):
     from scipy.signal import hilbert
 
     env = np.abs(hilbert(x - x.mean()))
@@ -100,23 +100,23 @@ def draw_envelope(ax, x, fs, case_id, rpm):
             ax.axvline(fk, color="#111827", linestyle="--", linewidth=0.7, alpha=alpha,
                        label="BPFO" if k == 1 else "2×BPFO")
     ax.legend(fontsize=7, loc="upper right")
-    style(ax, "%s 包络谱（BPFO≈%.1f Hz，转速 %d rpm）" % (case_id, f_bpfo, rpm),
+    style(ax, "包络谱（BPFO≈%.1f Hz，转速 %d rpm）" % (f_bpfo, rpm),
           "频率 / Hz", "幅值")
 
 
 def plot_case(case_id, sync_unity=True):
     plt = setup_font()
-    meta, x, fs, rpm = load_case(case_id)
+    x, fs, rpm = load_case(case_id)
     out = []
 
     for kind in KINDS:
         fig, ax = plt.subplots(figsize=(9, 3), dpi=100)
         if kind == "wave":
-            draw_wave(ax, x, fs, case_id, meta)
+            draw_wave(ax, x, fs)
         elif kind == "cwt":
-            draw_cwt(ax, x, fs, case_id)
+            draw_cwt(ax, x, fs)
         else:
-            draw_envelope(ax, x, fs, case_id, rpm)
+            draw_envelope(ax, x, fs, rpm)
         fig.tight_layout()
         path = os.path.join(IMG_DIR, "%s_%s.png" % (case_id, kind))
         fig.savefig(path)

@@ -20,10 +20,10 @@ Windows 上也可以直接双击 `run.bat`。
 `data/results/*.json` 和两份 `cases.json` 由 `export_cases.py` 从 CWRU 真实振动导出，链路是：原始 `.mat` → 1024 点窗口 → 1D-CNN 推理 → 四级规则 → 工单。
 
 ```bash
-# 一次性：训练模型（产物 model/best.pt 不进 git）
+# 可选：另训一套候选模型，仓库的 model/best.pt 可直接用于演示导出
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python model\train.py --data D:\data\CWRU --out model\best.pt
+.venv\Scripts\python model\train.py --data D:\data\CWRU --out model\candidate.pt
 
 # 每次演示前：重新导出，日期与结果自动更新
 .venv\Scripts\python export_cases.py
@@ -67,6 +67,9 @@ python -m venv .venv
 # 换一种划分（留 0 hp）重训并对比，检查指标是否依赖切分（指标表第 8 节）
 .venv\Scripts\python model\cross_split.py
 
+# 固定留 3 hp，成对比较干净训练与训练集加噪，写出 metrics_noise_aug.json 和独立实验权重
+.venv\Scripts\python model\noise_experiment.py --data D:\data\CWRU
+
 # CP2 稳定性：连续跑 10 次不崩，输出 model/stability_report.json
 .venv\Scripts\python tools\stability_test.py --runs 10
 
@@ -87,9 +90,10 @@ python -m venv .venv
 每个板块的「做了什么 / 怎么做的 / 优点 / 缺点 / 怎么验证」记在
 [`docs/模型开发记录.md`](docs/模型开发记录.md)，改口径前先看那份。
 
-`export_cases.py` 一次写三份、字段完全一致，避免三处各写各的：
+`export_cases.py` 保留单例调试结果，并从同一份数据发布三处场次包：
 
 - `data/results/<case>.json` —— 契约里的单例结果，`server.py` 读它
+- `data/demo_cases.json` —— 网页巡检读取的场次包
 - `unity方案/cases.json` —— 方案目录留档
 - `unity-client/Assets/StreamingAssets/cases.json` —— Unity 实际读的那份
 
@@ -97,10 +101,10 @@ python -m venv .venv
 
 ## 现在能看什么
 
-- 四个案例：`normal_01`、`inner_01`、`outer_01`、`ball_01`
-- 点“运行诊断”，1.2 秒后出结果（这是模拟延迟，真实推理在 `model/infer.py`）
-- 点左图上的轴箱，能看到当前案例定位在哪个轴箱
-- 三张图现在是**占位图**，等 F3 用真实数据替换
+- 点左图的轴箱，按出库场次查看四个预警等级。顶部同时保留两个备用案例。
+- 点“运行诊断”，约 1.2 秒后展示已发布的预测、预警与工单建议。
+- 每例展示时域波形、CWT 时频图和包络谱。两例加噪样本在诊断面板标明来源。
+- 发布前先用 `python model/plots.py --no-sync` 出图，再用 `python export_cases.py` 校验并同步。只运行单例脚本时，巡检仍使用上一版发布包。交接字段见 [接口契约](contract/schema.md)。
 
 ## 目录与归属
 

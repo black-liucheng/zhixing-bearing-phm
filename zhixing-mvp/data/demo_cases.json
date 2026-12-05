@@ -1,0 +1,256 @@
+{
+  "generated_at": "2026-12-05",
+  "note": "由 zhixing-mvp/export_cases.py 导出。包含 CWRU 记录和基于记录构造的加噪案例。",
+  "scenario": {
+    "id": "predeparture",
+    "name": "出库前轴箱巡检",
+    "bindings": [
+      {
+        "position": "1L",
+        "case_id": "normal_01"
+      },
+      {
+        "position": "1R",
+        "case_id": "warning_01"
+      },
+      {
+        "position": "2L",
+        "case_id": "uncertain_01"
+      },
+      {
+        "position": "2R",
+        "case_id": "outer_01"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "case_id": "ball_01",
+      "position": "1R",
+      "label_true": "ball",
+      "label_pred": "ball",
+      "confidence": 0.996,
+      "probs": {
+        "normal": 0.0011,
+        "inner": 0.0012,
+        "outer": 0.0017,
+        "ball": 0.996
+      },
+      "features": {
+        "rms": 0.1491,
+        "kurtosis": 3.188,
+        "bpfo_amp": 0.1086
+      },
+      "provenance": {
+        "dataset": "CWRU",
+        "record": 121,
+        "synthetic": false,
+        "description": "CWRU 121.mat 驱动端振动窗口"
+      },
+      "level": "severe",
+      "reason": "判为故障且置信度 1.00 不低于 0.90，建议立即处置",
+      "workorder": {
+        "id": "WO-1205-1R",
+        "position": "1R",
+        "action": "立即扣修并人工复核",
+        "deadline": "2026-12-05",
+        "status": "open"
+      },
+      "images": {
+        "wave": "img/ball_01_wave.png",
+        "cwt": "img/ball_01_cwt.png",
+        "envelope": "img/ball_01_envelope.png"
+      }
+    },
+    {
+      "case_id": "inner_01",
+      "position": "2L",
+      "label_true": "inner",
+      "label_pred": "inner",
+      "confidence": 0.999,
+      "probs": {
+        "normal": 0.0002,
+        "inner": 0.999,
+        "outer": 0.0005,
+        "ball": 0.0003
+      },
+      "features": {
+        "rms": 0.2953,
+        "kurtosis": 5.877,
+        "bpfo_amp": 0.1031
+      },
+      "provenance": {
+        "dataset": "CWRU",
+        "record": 106,
+        "synthetic": false,
+        "description": "CWRU 106.mat 驱动端振动窗口"
+      },
+      "level": "severe",
+      "reason": "判为故障且置信度 1.00 不低于 0.90，建议立即处置",
+      "workorder": {
+        "id": "WO-1205-2L",
+        "position": "2L",
+        "action": "立即扣修并人工复核",
+        "deadline": "2026-12-05",
+        "status": "open"
+      },
+      "images": {
+        "wave": "img/inner_01_wave.png",
+        "cwt": "img/inner_01_cwt.png",
+        "envelope": "img/inner_01_envelope.png"
+      }
+    },
+    {
+      "case_id": "normal_01",
+      "position": "1L",
+      "label_true": "normal",
+      "label_pred": "normal",
+      "confidence": 0.9994,
+      "probs": {
+        "normal": 0.9994,
+        "inner": 0.0002,
+        "outer": 0.0001,
+        "ball": 0.0002
+      },
+      "features": {
+        "rms": 0.0657,
+        "kurtosis": 2.872,
+        "bpfo_amp": 0.04
+      },
+      "provenance": {
+        "dataset": "CWRU",
+        "record": 97,
+        "synthetic": false,
+        "description": "CWRU 97.mat 驱动端振动窗口"
+      },
+      "level": "normal",
+      "reason": "判为正常，置信度 1.00 不低于 0.80",
+      "workorder": {
+        "id": "WO-1205-1L",
+        "position": "1L",
+        "action": "按计划继续监测",
+        "deadline": "",
+        "status": "closed"
+      },
+      "images": {
+        "wave": "img/normal_01_wave.png",
+        "cwt": "img/normal_01_cwt.png",
+        "envelope": "img/normal_01_envelope.png"
+      }
+    },
+    {
+      "case_id": "outer_01",
+      "position": "2R",
+      "label_true": "outer",
+      "label_pred": "outer",
+      "confidence": 0.999,
+      "probs": {
+        "normal": 0.0002,
+        "inner": 0.0004,
+        "outer": 0.999,
+        "ball": 0.0004
+      },
+      "features": {
+        "rms": 0.5531,
+        "kurtosis": 7.942,
+        "bpfo_amp": 0.4785
+      },
+      "provenance": {
+        "dataset": "CWRU",
+        "record": 132,
+        "synthetic": false,
+        "description": "CWRU 132.mat 驱动端振动窗口"
+      },
+      "level": "severe",
+      "reason": "判为故障且置信度 1.00 不低于 0.90，建议立即处置",
+      "workorder": {
+        "id": "WO-1205-2R",
+        "position": "2R",
+        "action": "立即扣修并人工复核",
+        "deadline": "2026-12-05",
+        "status": "open"
+      },
+      "images": {
+        "wave": "img/outer_01_wave.png",
+        "cwt": "img/outer_01_cwt.png",
+        "envelope": "img/outer_01_envelope.png"
+      }
+    },
+    {
+      "case_id": "uncertain_01",
+      "position": "2L",
+      "label_true": "outer",
+      "label_pred": "inner",
+      "confidence": 0.5801,
+      "probs": {
+        "normal": 0.0,
+        "inner": 0.5801,
+        "outer": 0.4198,
+        "ball": 0.0
+      },
+      "features": {
+        "rms": 0.6671,
+        "kurtosis": 6.22,
+        "bpfo_amp": 0.2885
+      },
+      "provenance": {
+        "dataset": "CWRU-derived",
+        "record": 132,
+        "synthetic": true,
+        "description": "CWRU 132.mat 第 30 号窗口 + 4 dB 高斯白噪声（seed=10），用于演示低置信度转人工复核"
+      },
+      "level": "attention",
+      "reason": "判为故障但置信度仅 0.58，低于 0.60，转人工复核",
+      "workorder": {
+        "id": "WO-1205-2L",
+        "position": "2L",
+        "action": "7 天内复测并核对传感器",
+        "deadline": "2026-12-12",
+        "status": "open"
+      },
+      "images": {
+        "wave": "img/uncertain_01_wave.png",
+        "cwt": "img/uncertain_01_cwt.png",
+        "envelope": "img/uncertain_01_envelope.png"
+      }
+    },
+    {
+      "case_id": "warning_01",
+      "position": "1R",
+      "label_true": "outer",
+      "label_pred": "outer",
+      "confidence": 0.8842,
+      "probs": {
+        "normal": 0.0003,
+        "inner": 0.1155,
+        "outer": 0.8842,
+        "ball": 0.0
+      },
+      "features": {
+        "rms": 0.5976,
+        "kurtosis": 6.372,
+        "bpfo_amp": 0.3652
+      },
+      "provenance": {
+        "dataset": "CWRU-derived",
+        "record": 132,
+        "synthetic": true,
+        "description": "CWRU 132.mat 第 5 号窗口 + 8 dB 高斯白噪声（seed=0），用于演示『预警』级（判对但把握一般）"
+      },
+      "level": "warning",
+      "reason": "判为故障，置信度 0.88，建议专项检查",
+      "workorder": {
+        "id": "WO-1205-1R",
+        "position": "1R",
+        "action": "48 小时内专项检查",
+        "deadline": "2026-12-07",
+        "status": "open"
+      },
+      "images": {
+        "wave": "img/warning_01_wave.png",
+        "cwt": "img/warning_01_cwt.png",
+        "envelope": "img/warning_01_envelope.png"
+      }
+    }
+  ]
+}

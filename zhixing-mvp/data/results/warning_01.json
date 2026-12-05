@@ -14,5 +14,11 @@
     "rms": 0.5976,
     "kurtosis": 6.372,
     "bpfo_amp": 0.3652
+  },
+  "provenance": {
+    "dataset": "CWRU-derived",
+    "record": 132,
+    "synthetic": true,
+    "description": "CWRU 132.mat 第 5 号窗口 + 8 dB 高斯白噪声（seed=0），用于演示『预警』级（判对但把握一般）"
   }
 }

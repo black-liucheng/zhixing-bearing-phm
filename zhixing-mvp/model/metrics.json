@@ -7,11 +7,11 @@
     "latency_ms": {
       "runs": 100,
       "warmup": 10,
-      "mean_ms": 0.461,
-      "median_ms": 0.413,
-      "p95_ms": 0.732,
-      "min_ms": 0.319,
-      "max_ms": 0.92,
+      "mean_ms": 0.488,
+      "median_ms": 0.448,
+      "p95_ms": 0.749,
+      "min_ms": 0.322,
+      "max_ms": 1.128,
       "note": "单进程、CPU、同一台机器上测；含前向计算，不含读文件与绘图"
     }
   },

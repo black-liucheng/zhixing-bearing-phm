@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-05 16:07:25",
-  "runs": 10,
+  "generated_at": "2026-12-05 20:44:03",
+  "runs": 3,
   "failures": 0,
-  "total_seconds": 47.7,
+  "total_seconds": 12.5,
   "batch_seconds": {
-    "min": 3.82,
-    "max": 6.98,
-    "mean": 4.76
+    "min": 3.98,
+    "max": 4.41,
+    "mean": 4.18
   },
   "case_counts": [
     6
@@ -16,7 +16,7 @@
     {
       "ok": true,
       "batch_exit": 0,
-      "batch_seconds": 4.24,
+      "batch_seconds": 3.98,
       "cases": 6,
       "single_case_seconds": 0.0,
       "single_case_failures": [],
@@ -25,7 +25,7 @@
     {
       "ok": true,
       "batch_exit": 0,
-      "batch_seconds": 3.97,
+      "batch_seconds": 4.14,
       "cases": 6,
       "single_case_seconds": 0.0,
       "single_case_failures": [],
@@ -34,70 +34,7 @@
     {
       "ok": true,
       "batch_exit": 0,
-      "batch_seconds": 3.99,
-      "cases": 6,
-      "single_case_seconds": 0.0,
-      "single_case_failures": [],
-      "stderr_tail": ""
-    },
-    {
-      "ok": true,
-      "batch_exit": 0,
-      "batch_seconds": 4.0,
-      "cases": 6,
-      "single_case_seconds": 0.0,
-      "single_case_failures": [],
-      "stderr_tail": ""
-    },
-    {
-      "ok": true,
-      "batch_exit": 0,
-      "batch_seconds": 3.82,
-      "cases": 6,
-      "single_case_seconds": 0.0,
-      "single_case_failures": [],
-      "stderr_tail": ""
-    },
-    {
-      "ok": true,
-      "batch_exit": 0,
-      "batch_seconds": 6.98,
-      "cases": 6,
-      "single_case_seconds": 0.0,
-      "single_case_failures": [],
-      "stderr_tail": ""
-    },
-    {
-      "ok": true,
-      "batch_exit": 0,
-      "batch_seconds": 6.88,
-      "cases": 6,
-      "single_case_seconds": 0.0,
-      "single_case_failures": [],
-      "stderr_tail": ""
-    },
-    {
-      "ok": true,
-      "batch_exit": 0,
-      "batch_seconds": 5.34,
-      "cases": 6,
-      "single_case_seconds": 0.0,
-      "single_case_failures": [],
-      "stderr_tail": ""
-    },
-    {
-      "ok": true,
-      "batch_exit": 0,
-      "batch_seconds": 4.44,
-      "cases": 6,
-      "single_case_seconds": 0.0,
-      "single_case_failures": [],
-      "stderr_tail": ""
-    },
-    {
-      "ok": true,
-      "batch_exit": 0,
-      "batch_seconds": 3.93,
+      "batch_seconds": 4.41,
       "cases": 6,
       "single_case_seconds": 0.0,
       "single_case_failures": [],

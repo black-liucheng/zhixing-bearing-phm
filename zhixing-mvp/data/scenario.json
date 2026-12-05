@@ -1,0 +1,10 @@
+{
+  "id": "predeparture",
+  "name": "出库前轴箱巡检",
+  "bindings": [
+    { "position": "1L", "case_id": "normal_01" },
+    { "position": "1R", "case_id": "warning_01" },
+    { "position": "2L", "case_id": "uncertain_01" },
+    { "position": "2R", "case_id": "outer_01" }
+  ]
+}

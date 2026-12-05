@@ -102,21 +102,19 @@ def measure_latency(net, x, warmup=10, runs=100):
     }
 
 
-def noise_sweep(predict_batch, X, y, idx, snrs=(10, 5, 0), seed=0):
-    """给测试集整体叠加高斯白噪声，看准确率掉多少。
-
-    predict_batch(arr) -> 预测标签数组，CNN 和 SVM 各传自己的实现，
-    这样两边能放在同一张表里对比。
-    """
+def noisy_conditions(base, snrs, seed):
+    """按测试集整体信号功率构造同一批加噪样本。"""
     rng = np.random.default_rng(seed)
-    base = X[idx]
     sig = float((base.astype(np.float64) ** 2).mean())
-    out = {}
     for snr in snrs:
         std = np.sqrt(sig / (10 ** (snr / 10.0)))
-        noisy = base + rng.normal(0, std, base.shape).astype(np.float32)
-        out["%ddB" % snr] = round(float((predict_batch(noisy) == y[idx]).mean()), 4)
-    return out
+        yield "%ddB" % snr, base + rng.normal(0, std, base.shape).astype(np.float32)
+
+
+def noise_sweep(predict_batch, X, y, idx, snrs=(10, 5, 0), seed=0):
+    """用同一批加噪样本比较 CNN 和 SVM 的准确率。"""
+    return {name: round(float((predict_batch(noisy) == y[idx]).mean()), 4)
+            for name, noisy in noisy_conditions(X[idx], snrs, seed)}
 
 
 def compute_metrics(y_true, y_pred):
