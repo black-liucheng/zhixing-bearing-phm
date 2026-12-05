@@ -157,7 +157,17 @@ public static class BogieModelSelfCheck
     {
         Check(root.childCount == 7, "结构：BogieRoot 下 2 轴 + 4 轴箱 + 1 构架");
         Check(CountDeep(root, "Axle_") == 2, "结构：2 根车轴");
-        Check(CountDeep(root, "Wheel") == 4, "结构：4 个车轮");
+        Check(root.GetComponentsInChildren<WheelSpin>(true).Length == 4, "结构：4 个车轮（含 WheelSpin）");
+        Check(CountDeep(root, "WheelTire_") == 64, "结构：4 车轮 × 16 片轮箍");
+        Check(CountDeep(root, "WheelDisc") == 4, "结构：4 轮盘");
+        Check(CountDeep(root, "WheelHub") == 4, "结构：4 轮毂");
+        Check(CountDeep(root, "WheelHole_") == 24, "结构：4 车轮 × 6 减重孔");
+        Check(CountDeep(root, "GearBody") == 2, "结构：2 传动齿轮体");
+        Check(CountDeep(root, "GearTeeth_") == 40, "结构：2 齿轮 × 20 齿");
+        Check(CountDeep(root, "GearHub") == 2, "结构：2 齿轮毂");
+        Check(CountDeep(root, "GearCase") == 8, "结构：2 齿轮箱 × 4 板");
+        Check(CountDeep(root, "WheelSeat_") == 4, "结构：4 车轮压装挡肩");
+        Check(CountDeep(root, "GearSeat_") == 4, "结构：4 齿轮压装挡肩");
         Check(CountDeep(root, "AxleBox_") == 4, "结构：4 个轴箱");
         Check(CountDeep(root, "Spring_") == 8, "结构：4 轴箱 × 双圈弹簧（8 柱）");
         Check(CountDeep(root, "Roller_") == 80, "结构：4 轴承 × 20 滚子（双列）");

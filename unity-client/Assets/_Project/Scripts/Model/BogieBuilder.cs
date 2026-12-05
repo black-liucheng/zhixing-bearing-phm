@@ -1,6 +1,8 @@
 // 120km/h 速度级 B 型地铁拖车转向架 · 复杂轴箱轴承程序化建模
 // 结构蓝本：机械帝国《120km速度级B型地铁拖车转向架》文件清单 + free3d《Bogie》
-// （1435mm 标准轨距、轴箱轴承滚子、盘形制动 + 踏面制动）+ 文献
+// （1435mm 标准轨距、轴箱轴承滚子、盘形制动 + 踏面制动）+ 沐风图纸《机车驱动
+// 轮对》（轮对 + 轮轴 + 齿轮 + 轴箱轴承压装结构：详细车轮含轮箍/轮盘/轮毂/减重孔、
+// 20 齿传动齿轮与开式齿轮箱、车轮与齿轮压装挡肩）+ 文献
 // 《地铁车辆轴箱轴承异响故障分析研究》（BC2-0111 类双列圆柱滚子轴承）、
 // T/CAMET 04025—2021《城市轨道交通 滚动轴承 地铁车辆轴箱轴承》。
 // 轴箱为工程级细节建模：
@@ -108,8 +110,22 @@ namespace Zhixing.Model
                 journal.transform.localPosition = new Vector3(s * BearingLateral, 0f, 0f);
             }
 
+            // 压装台阶：车轮压装位挡肩 + 齿轮压装位挡肩（驱动轮对压装结构）
+            foreach (var s in new[] { -1f, 1f })
+            {
+                var seat = CylAlongX(axle.transform, s < 0 ? "WheelSeat_L" : "WheelSeat_R", 0.02f, 0.11f, SteelMat);
+                seat.transform.localPosition = new Vector3(s * 0.66f, 0f, 0f);
+            }
+            var gearSeatA = CylAlongX(axle.transform, "GearSeat_A", 0.02f, 0.11f, SteelMat);
+            gearSeatA.transform.localPosition = new Vector3(-0.31f, 0f, 0f);
+            var gearSeatB = CylAlongX(axle.transform, "GearSeat_B", 0.02f, 0.11f, SteelMat);
+            gearSeatB.transform.localPosition = new Vector3(-0.25f, 0f, 0f);
+
             foreach (var s in new[] { -1f, 1f })
                 BuildWheel(axle.transform, s);
+
+            // 传动齿轮 + 齿轮箱（机车驱动轮对特征：齿轮与轮轴压装）
+            BuildGear(axle.transform);
 
             if (font != null)
             {
@@ -125,11 +141,57 @@ namespace Zhixing.Model
             }
         }
 
+        // 详细车轮：轮箍（分段圆环壳）+ 轮盘 + 轮毂 + 6 个减重孔示意
         static void BuildWheel(Transform axle, float side)
         {
-            var wheel = CylAlongX(axle, "Wheel", WheelThickness, WheelRadius, DarkMat);
+            var wheel = new GameObject("Wheel");
+            wheel.transform.SetParent(axle, false);
             wheel.transform.localPosition = new Vector3(side * WheelLateral, 0f, 0f);
             wheel.AddComponent<WheelSpin>();
+
+            RingShell(wheel.transform, "WheelTire", 16, WheelRadius, 0.05f, WheelThickness, DarkMat);
+
+            var disc = CylAlongX(wheel.transform, "WheelDisc", 0.02f, 0.36f, MetalMat);
+            disc.transform.localPosition = new Vector3(-side * 0.055f, 0f, 0f);
+
+            var hub = CylAlongX(wheel.transform, "WheelHub", 0.10f, 0.16f, SteelMat);
+            hub.transform.localPosition = Vector3.zero;
+
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i * Mathf.PI * 2f / 6f;
+                var hole = CylAlongX(wheel.transform, "WheelHole_" + i, 0.025f, 0.06f, DarkMat);
+                hole.transform.localPosition = new Vector3(-side * 0.055f, Mathf.Sin(a) * 0.26f, Mathf.Cos(a) * 0.26f);
+            }
+        }
+
+        // 传动齿轮（20 齿，与轮轴压装）+ 开式齿轮箱
+        static void BuildGear(Transform axle)
+        {
+            var gear = new GameObject("Gear");
+            gear.transform.SetParent(axle, false);
+            gear.transform.localPosition = new Vector3(-0.28f, 0f, 0f);
+
+            var body = CylAlongX(gear.transform, "GearBody", 0.06f, 0.30f, SteelMat);
+            var hub = CylAlongX(gear.transform, "GearHub", 0.09f, 0.10f, MetalMat);
+
+            for (int i = 0; i < 20; i++)
+            {
+                float a = i * Mathf.PI * 2f / 20f;
+                var tooth = Box(gear.transform, "GearTeeth_" + i, new Vector3(0.06f, 0.045f, 0.040f), SteelMat);
+                tooth.transform.localPosition = new Vector3(0f, Mathf.Sin(a) * 0.325f, Mathf.Cos(a) * 0.325f);
+                tooth.transform.localRotation = Quaternion.Euler(a * Mathf.Rad2Deg, 0f, 0f);
+            }
+
+            // 开式齿轮箱：顶板 + 两侧板 + 端板（前侧开口可见齿轮）
+            var top = Box(gear.transform, "GearCaseTop", new Vector3(0.30f, 0.05f, 0.55f), MetalMat);
+            top.transform.localPosition = new Vector3(0f, 0.52f, 0f);
+            var sideA = Box(gear.transform, "GearCaseSideA", new Vector3(0.03f, 0.50f, 0.55f), MetalMat);
+            sideA.transform.localPosition = new Vector3(-0.14f, 0f, 0f);
+            var sideB = Box(gear.transform, "GearCaseSideB", new Vector3(0.03f, 0.50f, 0.55f), MetalMat);
+            sideB.transform.localPosition = new Vector3(0.14f, 0f, 0f);
+            var end = Box(gear.transform, "GearCaseEnd", new Vector3(0.30f, 0.50f, 0.04f), MetalMat);
+            end.transform.localPosition = new Vector3(0f, 0f, -0.28f);
         }
 
         // ---------- 复杂轴箱（工程级细节） ----------
