@@ -1,7 +1,13 @@
-// 转向架局部结构 · 程序化建模
-// 两根车轴、四个车轮、四个轴箱（1L/1R/2L/2R），轴箱含轴箱体、前端盖、后端盖、
-// 双列圆柱滚子轴承（外圈/内圈/双列滚子/保持架/两端密封圈，BC2-0111 类地铁轴箱
-// 轴承结构，依据《地铁车辆轴箱轴承异响故障分析研究》与 T/CAMET 04025—2021）、传感器块。
+// 120km/h 速度级 B 型地铁拖车转向架 · 程序化建模
+// 结构蓝本：机械帝国《120km速度级B型地铁拖车转向架 sw14 可编辑》模型文件清单
+// （新轴箱左/右前、转臂式轴箱弹簧安装座一系/二系、双圈弹簧、轮对装配、
+//   牵引拉杆/牵引座、抗侧滚扭杆、构架/新构架、制动等 49 个零件），
+// 并结合文献《地铁车辆轴箱轴承异响故障分析研究》（BC2-0111 类双列圆柱滚子
+// 轴承）与 T/CAMET 04025—2021 结构类型。
+// 结构：两根车轴、四个车轮、四个转臂式轴箱（轴箱体/前后端盖/双列滚子轴承
+// 含密封与保持架/转臂+橡胶节点/双圈弹簧/传感器块）、B 型构架（侧梁/端梁/
+// 牵引横梁/牵引拉杆/抗侧滚扭杆）。
+// 参数（B 型地铁）：轴重 14 t、车轮直径 840 mm、轴距 2200 mm、轨距 1435 mm。
 // 纯代码 + Unity 基础几何体，无外部资源，三台机器生成结果一致，可进 git。
 // 归属：吴宣（转向架/轴箱三维建模）。单位：米。
 // 坐标约定：车轴沿 X；1L/2L 在 x<0，1R/2R 在 x>0；轴 1 在 z>0（前），轴 2 在 z<0（后）；轴心高 0.5。
@@ -14,17 +20,17 @@ namespace Zhixing.Model
 {
     public static class BogieBuilder
     {
-        // ---------- 尺寸（米），地铁轮对常见比例的近似，仅供演示 ----------
-        public const float AxleLength = 2.3f;
-        public const float AxleRadius = 0.08f;
-        public const float WheelRadius = 0.42f;
-        public const float WheelThickness = 0.12f;
-        public const float WheelLateral = 0.95f;    // 车轮中心距轴心横向距离
-        public const float AxleBoxLateral = 1.30f;  // 轴箱中心横向距离
-        public const float BearingLateral = 1.10f;  // 轴承（外露示意）横向距离
+        // ---------- 尺寸（米），B 型地铁拖车转向架近似比例，仅供演示 ----------
+        public const float AxleLength = 2.05f;       // 车轴全长（轴颈外端距）
+        public const float AxleRadius = 0.075f;      // 轴身半径 ~75 mm
+        public const float WheelRadius = 0.42f;      // 车轮半径（840 mm 轮径）
+        public const float WheelThickness = 0.135f;  // 轮宽 ~135 mm
+        public const float WheelLateral = 0.72f;     // 车轮踏面中心横向距离（1435 轨距）
+        public const float AxleBoxLateral = 0.98f;   // 轴箱中心横向距离
+        public const float BearingLateral = 0.80f;   // 轴承（外露示意）横向距离
         public const float AxleCenterY = 0.5f;
-        public const float Axle1Z = 0.95f;          // 轴 1（前）
-        public const float Axle2Z = -0.95f;         // 轴 2（后）
+        public const float Axle1Z = 1.10f;           // 轴 1（前），轴距 2200 mm
+        public const float Axle2Z = -1.10f;          // 轴 2（后）
 
         public static readonly string[] Positions = { "1L", "1R", "2L", "2R" };
 
@@ -62,7 +68,7 @@ namespace Zhixing.Model
         public static Material FrameMat  => Mat(ref _frame,  "Bogie/Frame",  new Color(0.32f, 0.42f, 0.33f), 0.50f, 0.40f);
 
         // ---------- 入口 ----------
-        /// <summary>在 parent 下生成完整转向架模型（BogieRoot 子物体）。labelFont 传中文字体时才生成中文轴号。</summary>
+        /// <summary>在 parent 下生成完整 B 型地铁拖车转向架模型（BogieRoot 子物体）。labelFont 传中文字体时才生成中文轴号。</summary>
         public static GameObject Build(Transform parent, TMP_FontAsset labelFont = null)
         {
             var root = new GameObject("BogieRoot");
@@ -118,7 +124,7 @@ namespace Zhixing.Model
             wheel.AddComponent<WheelSpin>();
         }
 
-        // ---------- 轴箱（含轴承与传感器） ----------
+        // ---------- 转臂式轴箱（含双列滚子轴承、转臂定位、双圈弹簧、传感器） ----------
         static void BuildAxleBox(Transform parent, string pos, float side, float z, TMP_FontAsset font)
         {
             var go = new GameObject("AxleBox_" + pos);
@@ -188,10 +194,27 @@ namespace Zhixing.Model
             fInner.transform.localPosition = new Vector3(0f, 0.095f, 0f);
             fInner.SetActive(false);
 
+            // 转臂式定位：转臂沿纵向伸向转向架中心，末端为橡胶节点（连接构架）
+            float dir = z > 0f ? 1f : -1f; // 朝转向架中心方向
+            var arm = Box(go.transform, "SwingArm", new Vector3(0.10f, 0.09f, 0.55f), MetalMat);
+            arm.transform.localPosition = new Vector3(0f, -0.02f, -dir * 0.30f);
+            var joint = CylAlongY(go.transform, "ArmJoint", 0.12f, 0.05f, SealMat);
+            joint.transform.localPosition = new Vector3(0f, 0.10f, -dir * 0.575f);
+
+            // 弹簧安装座（转臂式轴箱弹簧安装座）
+            var seat = Box(go.transform, "SpringSeat", new Vector3(0.18f, 0.04f, 0.20f), MetalMat);
+            seat.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+
+            // 一系悬挂双圈弹簧（外圈 + 内圈，连接轴箱与构架侧梁）
+            var springOut = CylAlongY(go.transform, "Spring_" + pos + "_Outer", 0.30f, 0.055f, DarkMat);
+            springOut.transform.localPosition = new Vector3(0f, 0.33f, 0f);
+            var springIn = CylAlongY(go.transform, "Spring_" + pos + "_Inner", 0.30f, 0.032f, SteelMat);
+            springIn.transform.localPosition = new Vector3(0f, 0.33f, 0f);
+
             // 编号标签（世界空间 TMP；"1L" 是 ASCII，TMP 默认字体即可显示）
             var label = new GameObject("Label");
             label.transform.SetParent(go.transform, false);
-            label.transform.localPosition = new Vector3(0f, 0.80f, 0.36f);
+            label.transform.localPosition = new Vector3(0f, 0.82f, 0.42f);
             var tmp = label.AddComponent<TextMeshPro>();
             tmp.text = pos;
             tmp.fontSize = 0.9f;
@@ -206,31 +229,44 @@ namespace Zhixing.Model
             go.AddComponent<AxleBoxController>();
         }
 
-        // ---------- 构架：两根侧梁 + 弹簧示意 + 一根横梁 ----------
+        // ---------- 构架：两根侧梁 + 两根端梁 + 牵引横梁 + 牵引拉杆 + 抗侧滚扭杆 ----------
         static void BuildFrame(Transform parent)
         {
             var frame = new GameObject("Frame");
             frame.transform.SetParent(parent, false);
 
-            float beamY = AxleCenterY + 0.54f;
+            float beamY = AxleCenterY + 0.62f; // 侧梁/端梁高度（一系弹簧上方）
+
+            // 侧梁（贯穿两轴箱上方，双圈弹簧的安装基座）
             foreach (var s in new[] { -1f, 1f })
             {
-                var beam = Box(frame.transform, "SideBeam_" + (s < 0 ? "L" : "R"), new Vector3(0.24f, 0.14f, 2.9f), FrameMat);
+                var beam = Box(frame.transform, "SideBeam_" + (s < 0 ? "L" : "R"), new Vector3(0.22f, 0.16f, 3.4f), FrameMat);
                 beam.transform.localPosition = new Vector3(s * AxleBoxLateral, beamY, 0f);
             }
-            var cross = Box(frame.transform, "CrossBeam", new Vector3(1.6f, 0.12f, 0.22f), FrameMat);
-            cross.transform.localPosition = new Vector3(0f, beamY, 0f);
 
-            // 每个轴箱两根弹簧（示意）
-            foreach (var pos in Positions)
+            // 端梁（构架两端，连接两侧梁端部）
+            var endF = Box(frame.transform, "EndBeam_F", new Vector3(1.98f, 0.14f, 0.20f), FrameMat);
+            endF.transform.localPosition = new Vector3(0f, beamY, 1.06f);
+            var endR = Box(frame.transform, "EndBeam_R", new Vector3(1.98f, 0.14f, 0.20f), FrameMat);
+            endR.transform.localPosition = new Vector3(0f, beamY, -1.06f);
+
+            // 牵引横梁（转向架中部，安装牵引拉杆）
+            var tracBeam = Box(frame.transform, "TractionBeam", new Vector3(1.98f, 0.14f, 0.22f), FrameMat);
+            tracBeam.transform.localPosition = new Vector3(0f, beamY - 0.06f, 0f);
+
+            // 牵引拉杆（拖车转向架与车体的牵引连接，向车体外侧延伸示意）
+            var draw = Box(frame.transform, "DrawBar", new Vector3(0.14f, 0.12f, 0.95f), DarkMat);
+            draw.transform.localPosition = new Vector3(0f, beamY - 0.24f, 0.58f);
+            var mount = Box(frame.transform, "DrawBarMount", new Vector3(0.34f, 0.10f, 0.16f), MetalMat);
+            mount.transform.localPosition = new Vector3(0f, beamY - 0.30f, 0.12f);
+
+            // 抗侧滚扭杆（横跨两侧的细杆 + 两根扭臂）
+            var antiRoll = CylAlongX(frame.transform, "AntiRoll", 1.7f, 0.022f, SteelMat);
+            antiRoll.transform.localPosition = new Vector3(0f, AxleCenterY + 0.36f, 0.50f);
+            foreach (var s in new[] { -1f, 1f })
             {
-                float z = pos.StartsWith("1") ? Axle1Z : Axle2Z;
-                float side = pos.EndsWith("L") ? -1f : 1f;
-                foreach (var dz in new[] { -0.12f, 0.12f })
-                {
-                    var spring = CylAlongY(frame.transform, "Spring_" + pos + (dz < 0 ? "F" : "R"), 0.24f, 0.045f, DarkMat);
-                    spring.transform.localPosition = new Vector3(side * AxleBoxLateral, 0.78f, z + dz);
-                }
+                var armBox = Box(frame.transform, "AntiRollArm_" + (s < 0 ? "L" : "R"), new Vector3(0.05f, 0.26f, 0.06f), MetalMat);
+                armBox.transform.localPosition = new Vector3(s * 0.85f, AxleCenterY + 0.30f, 0.50f);
             }
         }
 

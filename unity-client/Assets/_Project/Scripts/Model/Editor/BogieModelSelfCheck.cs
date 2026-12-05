@@ -159,9 +159,15 @@ public static class BogieModelSelfCheck
         Check(CountDeep(root, "Axle_") == 2, "结构：2 根车轴");
         Check(CountDeep(root, "Wheel") == 4, "结构：4 个车轮");
         Check(CountDeep(root, "AxleBox_") == 4, "结构：4 个轴箱");
-        Check(CountDeep(root, "Spring_") == 8, "结构：8 根弹簧");
+        Check(CountDeep(root, "Spring_") == 8, "结构：4 轴箱 × 双圈弹簧（8 柱）");
         Check(CountDeep(root, "Roller_") == 80, "结构：4 轴承 × 20 滚子（双列）");
         Check(CountDeep(root, "Seal") == 8, "结构：4 轴承 × 2 密封圈");
+        Check(CountDeep(root, "SwingArm") == 4, "结构：4 转臂（转臂式轴箱定位）");
+        Check(CountDeep(root, "ArmJoint") == 4, "结构：4 橡胶节点");
+        Check(CountDeep(root, "EndBeam_") == 2, "结构：2 端梁");
+        Check(CountDeep(root, "TractionBeam") == 1, "结构：1 牵引横梁");
+        Check(CountDeep(root, "DrawBar") == 2, "结构：牵引拉杆与安装座");
+        Check(CountDeep(root, "AntiRoll") == 3, "结构：抗侧滚扭杆与两根扭臂");
 
         foreach (var pos in BogieBuilder.Positions)
             Check(root.Find("AxleBox_" + pos) != null, "结构：存在轴箱 " + pos);
@@ -170,10 +176,10 @@ public static class BogieModelSelfCheck
         var b2R = root.Find("AxleBox_2R");
         if (b1L != null)
             Check(Mathf.Abs(b1L.localPosition.x + BogieBuilder.AxleBoxLateral) < 0.001f
-                && Mathf.Abs(b1L.localPosition.z - BogieBuilder.Axle1Z) < 0.001f, "坐标：1L 在左前（-1.30, +0.95）");
+                && Mathf.Abs(b1L.localPosition.z - BogieBuilder.Axle1Z) < 0.001f, "坐标：1L 在左前（-0.98, +1.10）");
         if (b2R != null)
             Check(Mathf.Abs(b2R.localPosition.x - BogieBuilder.AxleBoxLateral) < 0.001f
-                && Mathf.Abs(b2R.localPosition.z - BogieBuilder.Axle2Z) < 0.001f, "坐标：2R 在右后（+1.30, -0.95）");
+                && Mathf.Abs(b2R.localPosition.z - BogieBuilder.Axle2Z) < 0.001f, "坐标：2R 在右后（+0.98, -1.10）");
 
         var cols = root.GetComponentsInChildren<Collider>(true);
         Check(cols.Length == 4, "碰撞体：只有 4 个（每个轴箱体一个）");
