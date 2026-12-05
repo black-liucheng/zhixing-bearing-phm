@@ -1,0 +1,11 @@
+{
+  "case_id": "uncertain_01",
+  "dataset": "CWRU-derived",
+  "sampling_rate": 12000,
+  "load_hp": 2,
+  "record": 132,
+  "label": "outer",
+  "position": "2L",
+  "synthetic": true,
+  "source": "CWRU 132.mat 第 30 号窗口 + 4 dB 高斯白噪声（seed=10），用于演示低置信度转人工复核"
+}

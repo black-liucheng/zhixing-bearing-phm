@@ -1,0 +1,39 @@
+{
+  "generated_at": "2026-12-05",
+  "rule": "每类留一个记录文件做测试；max=3hp，min=0hp。两种划分训练/测试均无重叠窗口。",
+  "runs": [
+    {
+      "holdout": "max",
+      "holdout_load": "3 hp",
+      "model": "model/best.pt（已入库）",
+      "test_files": [
+        "100.mat",
+        "108.mat",
+        "121.mat",
+        "133.mat"
+      ],
+      "test_samples": 1660,
+      "accuracy": 1.0,
+      "macro_f1": 1.0
+    },
+    {
+      "holdout": "min",
+      "holdout_load": "0 hp",
+      "model": "本次重新训练（未覆盖 best.pt）",
+      "test_files": [
+        "105.mat",
+        "118.mat",
+        "130.mat",
+        "97.mat"
+      ],
+      "test_samples": 1185,
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "train_seconds": 39.8
+    }
+  ],
+  "delta": {
+    "accuracy": 0.0,
+    "macro_f1": 0.0
+  }
+}

@@ -23,6 +23,7 @@
     漏报率 Miss = 真实故障被判成正常的比例
 """
 import argparse
+import glob
 import json
 import os
 import platform
@@ -99,6 +100,23 @@ def measure_latency(net, x, warmup=10, runs=100):
         "max_ms": round(float(s.max()), 3),
         "note": "单进程、CPU、同一台机器上测；含前向计算，不含读文件与绘图",
     }
+
+
+def noise_sweep(predict_batch, X, y, idx, snrs=(10, 5, 0), seed=0):
+    """给测试集整体叠加高斯白噪声，看准确率掉多少。
+
+    predict_batch(arr) -> 预测标签数组，CNN 和 SVM 各传自己的实现，
+    这样两边能放在同一张表里对比。
+    """
+    rng = np.random.default_rng(seed)
+    base = X[idx]
+    sig = float((base.astype(np.float64) ** 2).mean())
+    out = {}
+    for snr in snrs:
+        std = np.sqrt(sig / (10 ** (snr / 10.0)))
+        noisy = base + rng.normal(0, std, base.shape).astype(np.float32)
+        out["%ddB" % snr] = round(float((predict_batch(noisy) == y[idx]).mean()), 4)
+    return out
 
 
 def compute_metrics(y_true, y_pred):
@@ -220,7 +238,70 @@ def to_markdown(m):
     lines.append("| 单窗口推理中位数 | %.3f ms |" % m["model"]["latency_ms"]["median_ms"])
     lines.append("| 单窗口推理 P95 | %.3f ms |" % m["model"]["latency_ms"]["p95_ms"])
     lines.append("")
-    lines.append("## 6. 运行环境\n")
+    if m.get("noise_robustness"):
+        lines.append("## 6. 抗噪表现（测试集整体加高斯白噪声）\n")
+        lines.append("| 信噪比 | 准确率 |")
+        lines.append("| --- | --- |")
+        lines.append("| 无噪声 | %.2f%% |" % (m["metrics"]["accuracy"] * 100))
+        for k, v in m["noise_robustness"].items():
+            lines.append("| %s | %.2f%% |" % (k, v * 100))
+        lines.append("")
+        lines.append("> 说明：噪声是人为叠加的，用于暴露模型对工况退化/干扰的敏感性，"
+                     "不代表现场信噪比。数字掉得快说明模型依赖干净的冲击波形。\n")
+
+    b = m.get("baseline")
+    if b:
+        bm = b["metrics"]
+        lines.append("## 7. 与基线对比（同一批窗口、同一划分、同一指标函数）\n")
+        lines.append("| 模型 | 准确率 | 宏平均 F1 | 误报率 | 漏报率 | 复杂度 | 单窗口时延 |")
+        lines.append("| --- | --- | --- | --- | --- | --- | --- |")
+        er0 = m["metrics"]["error_rates"]
+        lines.append("| 1D-CNN（本方案） | %.2f%% | %.4f | %s | %s | %d 参数 / %.3f MB | %.3f ms |" % (
+            m["metrics"]["accuracy"] * 100, m["metrics"]["macro_f1"],
+            pct(er0["false_alarm_rate"]), pct(er0["miss_rate"]),
+            m["model"]["params"], m["model"]["size_mb"], m["model"]["latency_ms"]["median_ms"]))
+
+        def _r(x):
+            return "—" if x is None else "%.2f%%" % (x * 100)
+
+        lines.append("| %s | %.2f%% | %.4f | %s | %s | %d 维特征 / %d 支持向量 | %.4f ms |" % (
+            b["model"]["name"], bm["accuracy"] * 100, bm["macro_f1"],
+            _r(bm["error_rates"]["false_alarm_rate"]), _r(bm["error_rates"]["miss_rate"]),
+            b["model"]["features"], b["model"]["support_vectors"], b["model"]["latency_ms_mean"]))
+        lines.append("")
+        if b.get("noise_robustness"):
+            lines.append("抗噪对比：\n")
+            lines.append("| 模型 | 无噪声 | " + " | ".join(b["noise_robustness"].keys()) + " |")
+            lines.append("| --- | --- | " + " | ".join(["---"] * len(b["noise_robustness"])) + " |")
+            cnn_noise = m.get("noise_robustness", {})
+            lines.append("| 1D-CNN | %.2f%% | %s |" % (
+                m["metrics"]["accuracy"] * 100,
+                " | ".join("%.2f%%" % (cnn_noise.get(k, 0) * 100) for k in b["noise_robustness"])))
+            lines.append("| %s | %.2f%% | %s |" % (
+                b["model"]["name"], bm["accuracy"] * 100,
+                " | ".join("%.2f%%" % (v * 100) for v in b["noise_robustness"].values())))
+            lines.append("")
+        lines.append("> 结论口径：在 CWRU 3 hp 测试集上两者都接近饱和，"
+                     "不能据此说 CNN 更准；CNN 的收益在于端到端、无需手工特征、"
+                     "且抗噪表现见上表。答辩时不要只报准确率。\n")
+
+    cs = m.get("cross_split")
+    if cs:
+        lines.append("## 8. 跨划分一致性（换一种留出方式，指标还稳不稳）\n")
+        lines.append("| 划分 | 测试文件 | 测试样本 | 准确率 | 宏平均 F1 | 模型 |")
+        lines.append("| --- | --- | --- | --- | --- | --- |")
+        for r in cs["runs"]:
+            lines.append("| 留 %s | %s | %d | %.2f%% | %.4f | %s |" % (
+                r["holdout_load"], "、".join(r["test_files"]), r["test_samples"],
+                r["accuracy"] * 100, r["macro_f1"], r["model"]))
+        lines.append("")
+        lines.append("准确率差 **%.2f 个百分点**，宏 F1 差 %.4f。%s\n" % (
+            cs["delta"]["accuracy"] * 100, cs["delta"]["macro_f1"],
+            "两种划分结论一致，指标不依赖某一种切法。" if cs["delta"]["accuracy"] < 0.01
+            else "两种划分存在差异，说明指标对切分敏感，报告里必须写明用的是哪一种。"))
+        lines.append("> 说明：`%s`\n" % cs["rule"])
+
+    lines.append("## 9. 运行环境\n")
     lines.append("| 项 | 值 |")
     lines.append("| --- | --- |")
     for k, v in m["environment"].items():
@@ -233,6 +314,11 @@ def fmt_rate(rate, count, total):
     if rate is None:
         return "不适用（测试集无该类样本）"
     return "%.2f%%（%d/%d）" % (rate * 100, count, total)
+
+
+def pct(v):
+    """误差率的小格式化：None 表示测试集里没有这一类样本。"""
+    return "不适用" if v is None else "%.2f%%" % (v * 100)
 
 
 def main():
@@ -250,6 +336,18 @@ def main():
         raise SystemExit("缺 %s。先训练：\n    .venv\\Scripts\\python model/train.py --data %s"
                          % (args.model, args.data))
 
+    # 数据集不在时给一句人话，而不是让 numpy 抛 traceback
+    mats = []
+    if os.path.isdir(args.data):
+        mats = glob.glob(os.path.join(args.data, "**", "*.mat"), recursive=True)
+    if not mats:
+        raise SystemExit(
+            "没有找到 CWRU 的 .mat 文件（目录：%s）\n"
+            "  1) 确认数据集已下载，需要 16 个记录：97-100 / 105-108 / 118-121 / 130-133\n"
+            "  2) 用 --data 指定目录，或设置环境变量 CWRU_ROOT（当前：%s）\n"
+            "  3) 只是看结果、不重算指标：直接打开 model/指标表.md\n"
+            % (args.data, os.environ.get("CWRU_ROOT", "未设置")))
+
     print("读取数据：", args.data)
     X, y, groups = build_dataset(args.data)
     print("样本：", X.shape, "类别分布：", np.bincount(y).tolist())
@@ -264,6 +362,10 @@ def main():
 
     latency = measure_latency(net, X[te][0])
     params = int(sum(p.numel() for p in net.parameters()))
+
+    print("抗噪扫描（测试集整体加噪）…")
+    noise = noise_sweep(lambda arr: predict_all(net, arr)[0], X, y, te)
+    print("  ", noise)
 
     info = {
         "generated_at": date.today().isoformat(),
@@ -286,6 +388,7 @@ def main():
             "window": WIN,
         },
         "metrics": metrics,
+        "noise_robustness": noise,
         "environment": {
             "python": platform.python_version(),
             "torch": torch.__version__,
@@ -295,6 +398,26 @@ def main():
             "torch_threads": int(torch.get_num_threads()),
         },
     }
+
+    # 如果跑过基线（model/baseline_svm.py），把结果并进同一张指标表
+    baseline_path = os.path.join(ROOT, "model", "metrics_svm.json")
+    if os.path.exists(baseline_path):
+        try:
+            with open(baseline_path, encoding="utf-8") as f:
+                info["baseline"] = json.load(f)
+            print("已并入基线：", os.path.relpath(baseline_path, ROOT))
+        except Exception as e:
+            print("基线文件读取失败，跳过：", e)
+
+    # 如果跑过跨划分检查（model/cross_split.py），并进同一张指标表
+    cross_path = os.path.join(ROOT, "model", "metrics_crosssplit.json")
+    if os.path.exists(cross_path):
+        try:
+            with open(cross_path, encoding="utf-8") as f:
+                info["cross_split"] = json.load(f)
+            print("已并入跨划分检查：", os.path.relpath(cross_path, ROOT))
+        except Exception as e:
+            print("跨划分文件读取失败，跳过：", e)
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, "w", encoding="utf-8", newline="\n") as f:

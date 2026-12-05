@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04",
+  "generated_at": "2026-12-05",
   "model": {
     "path": "model/best.pt",
     "params": 15684,
@@ -7,11 +7,11 @@
     "latency_ms": {
       "runs": 100,
       "warmup": 10,
-      "mean_ms": 1.341,
-      "median_ms": 1.242,
-      "p95_ms": 1.959,
-      "min_ms": 0.786,
-      "max_ms": 3.057,
+      "mean_ms": 0.461,
+      "median_ms": 0.413,
+      "p95_ms": 0.732,
+      "min_ms": 0.319,
+      "max_ms": 0.92,
       "note": "单进程、CPU、同一台机器上测；含前向计算，不含读文件与绘图"
     }
   },
@@ -133,6 +133,11 @@
       }
     }
   },
+  "noise_robustness": {
+    "10dB": 0.8602,
+    "5dB": 0.2886,
+    "0dB": 0.2849
+  },
   "environment": {
     "python": "3.14.3",
     "torch": "2.15.0+cpu",
@@ -140,5 +145,153 @@
     "platform": "Windows-11-10.0.26300-SP0",
     "processor": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
     "torch_threads": 16
+  },
+  "baseline": {
+    "generated_at": "2026-12-05",
+    "model": {
+      "name": "SVM(rbf, C=10) + 手工特征",
+      "features": 18,
+      "support_vectors": 66,
+      "train_seconds": 0.02,
+      "latency_ms_mean": 0.0038,
+      "note": "与 CNN 使用同一批窗口、同一按文件划分的测试集；时延为整批平均"
+    },
+    "split": {
+      "test_files": [
+        "100.mat",
+        "108.mat",
+        "121.mat",
+        "133.mat"
+      ],
+      "train_samples": 4493,
+      "test_samples": 1660
+    },
+    "metrics": {
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "per_class": [
+        {
+          "label": "normal",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 947
+        },
+        {
+          "label": "inner",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 239
+        },
+        {
+          "label": "outer",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 238
+        },
+        {
+          "label": "ball",
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 236
+        }
+      ],
+      "confusion_matrix": [
+        [
+          947,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          239,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          238,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          236
+        ]
+      ],
+      "confusion_labels": [
+        "normal",
+        "inner",
+        "outer",
+        "ball"
+      ],
+      "error_rates": {
+        "misclassification": 0.0,
+        "miss_rate": 0.0,
+        "miss_count": 0,
+        "fault_samples": 713,
+        "false_alarm_rate": 0.0,
+        "false_alarm_count": 0,
+        "normal_samples": 947,
+        "definitions": {
+          "miss_rate": "真实为故障、被判为正常的比例（漏报）",
+          "false_alarm_rate": "真实为正常、被判为故障的比例（误报）"
+        }
+      }
+    },
+    "noise_robustness": {
+      "10dB": 0.241,
+      "5dB": 0.1434,
+      "0dB": 0.1434
+    },
+    "environment": {
+      "python": "3.14.3",
+      "platform": "Windows-11-10.0.26300-SP0"
+    }
+  },
+  "cross_split": {
+    "generated_at": "2026-12-05",
+    "rule": "每类留一个记录文件做测试；max=3hp，min=0hp。两种划分训练/测试均无重叠窗口。",
+    "runs": [
+      {
+        "holdout": "max",
+        "holdout_load": "3 hp",
+        "model": "model/best.pt（已入库）",
+        "test_files": [
+          "100.mat",
+          "108.mat",
+          "121.mat",
+          "133.mat"
+        ],
+        "test_samples": 1660,
+        "accuracy": 1.0,
+        "macro_f1": 1.0
+      },
+      {
+        "holdout": "min",
+        "holdout_load": "0 hp",
+        "model": "本次重新训练（未覆盖 best.pt）",
+        "test_files": [
+          "105.mat",
+          "118.mat",
+          "130.mat",
+          "97.mat"
+        ],
+        "test_samples": 1185,
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "train_seconds": 39.8
+      }
+    ],
+    "delta": {
+      "accuracy": 0.0,
+      "macro_f1": 0.0
+    }
   }
 }

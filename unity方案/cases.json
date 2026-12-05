@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04",
+  "generated_at": "2026-12-05",
   "note": "由 zhixing-mvp/export_cases.py 从 CWRU 真实振动导出，规则只在 Python 里实现一份。演示前重跑本脚本，日期会自动更新。",
   "cases": [
     {
@@ -22,10 +22,10 @@
       "level": "severe",
       "reason": "判为故障且置信度 1.00 不低于 0.90，建议立即处置",
       "workorder": {
-        "id": "WO-1204-1R",
+        "id": "WO-1205-1R",
         "position": "1R",
         "action": "立即扣修并人工复核",
-        "deadline": "2026-12-04",
+        "deadline": "2026-12-05",
         "status": "open"
       },
       "images": {
@@ -54,10 +54,10 @@
       "level": "severe",
       "reason": "判为故障且置信度 1.00 不低于 0.90，建议立即处置",
       "workorder": {
-        "id": "WO-1204-2L",
+        "id": "WO-1205-2L",
         "position": "2L",
         "action": "立即扣修并人工复核",
-        "deadline": "2026-12-04",
+        "deadline": "2026-12-05",
         "status": "open"
       },
       "images": {
@@ -86,7 +86,7 @@
       "level": "normal",
       "reason": "判为正常，置信度 1.00 不低于 0.80",
       "workorder": {
-        "id": "WO-1204-1L",
+        "id": "WO-1205-1L",
         "position": "1L",
         "action": "按计划继续监测",
         "deadline": "",
@@ -118,16 +118,80 @@
       "level": "severe",
       "reason": "判为故障且置信度 1.00 不低于 0.90，建议立即处置",
       "workorder": {
-        "id": "WO-1204-2R",
+        "id": "WO-1205-2R",
         "position": "2R",
         "action": "立即扣修并人工复核",
-        "deadline": "2026-12-04",
+        "deadline": "2026-12-05",
         "status": "open"
       },
       "images": {
         "wave": "img/outer_01_wave.png",
         "cwt": "img/outer_01_cwt.png",
         "envelope": "img/outer_01_envelope.png"
+      }
+    },
+    {
+      "case_id": "uncertain_01",
+      "position": "2L",
+      "label_true": "outer",
+      "label_pred": "inner",
+      "confidence": 0.5801,
+      "probs": {
+        "normal": 0.0,
+        "inner": 0.5801,
+        "outer": 0.4198,
+        "ball": 0.0
+      },
+      "features": {
+        "rms": 0.6671,
+        "kurtosis": 6.22,
+        "bpfo_amp": 0.2885
+      },
+      "level": "attention",
+      "reason": "判为故障但置信度仅 0.58，低于 0.60，转人工复核",
+      "workorder": {
+        "id": "WO-1205-2L",
+        "position": "2L",
+        "action": "7 天内复测并核对传感器",
+        "deadline": "2026-12-12",
+        "status": "open"
+      },
+      "images": {
+        "wave": "img/uncertain_01_wave.png",
+        "cwt": "img/uncertain_01_cwt.png",
+        "envelope": "img/uncertain_01_envelope.png"
+      }
+    },
+    {
+      "case_id": "warning_01",
+      "position": "1R",
+      "label_true": "outer",
+      "label_pred": "outer",
+      "confidence": 0.8842,
+      "probs": {
+        "normal": 0.0003,
+        "inner": 0.1155,
+        "outer": 0.8842,
+        "ball": 0.0
+      },
+      "features": {
+        "rms": 0.5976,
+        "kurtosis": 6.372,
+        "bpfo_amp": 0.3652
+      },
+      "level": "warning",
+      "reason": "判为故障，置信度 0.88，建议专项检查",
+      "workorder": {
+        "id": "WO-1205-1R",
+        "position": "1R",
+        "action": "48 小时内专项检查",
+        "deadline": "2026-12-07",
+        "status": "open"
+      },
+      "images": {
+        "wave": "img/warning_01_wave.png",
+        "cwt": "img/warning_01_cwt.png",
+        "envelope": "img/warning_01_envelope.png"
       }
     }
   ]

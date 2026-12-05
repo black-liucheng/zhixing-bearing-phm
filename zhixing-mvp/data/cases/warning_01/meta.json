@@ -1,0 +1,11 @@
+{
+  "case_id": "warning_01",
+  "dataset": "CWRU-derived",
+  "sampling_rate": 12000,
+  "load_hp": 2,
+  "record": 132,
+  "label": "outer",
+  "position": "1R",
+  "synthetic": true,
+  "source": "CWRU 132.mat 第 5 号窗口 + 8 dB 高斯白噪声（seed=0），用于演示『预警』级（判对但把握一般）"
+}

@@ -1,0 +1,109 @@
+{
+  "generated_at": "2026-12-05",
+  "model": {
+    "name": "SVM(rbf, C=10) + 手工特征",
+    "features": 18,
+    "support_vectors": 66,
+    "train_seconds": 0.02,
+    "latency_ms_mean": 0.0038,
+    "note": "与 CNN 使用同一批窗口、同一按文件划分的测试集；时延为整批平均"
+  },
+  "split": {
+    "test_files": [
+      "100.mat",
+      "108.mat",
+      "121.mat",
+      "133.mat"
+    ],
+    "train_samples": 4493,
+    "test_samples": 1660
+  },
+  "metrics": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "per_class": [
+      {
+        "label": "normal",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 947
+      },
+      {
+        "label": "inner",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 239
+      },
+      {
+        "label": "outer",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 238
+      },
+      {
+        "label": "ball",
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 236
+      }
+    ],
+    "confusion_matrix": [
+      [
+        947,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        239,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        238,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        236
+      ]
+    ],
+    "confusion_labels": [
+      "normal",
+      "inner",
+      "outer",
+      "ball"
+    ],
+    "error_rates": {
+      "misclassification": 0.0,
+      "miss_rate": 0.0,
+      "miss_count": 0,
+      "fault_samples": 713,
+      "false_alarm_rate": 0.0,
+      "false_alarm_count": 0,
+      "normal_samples": 947,
+      "definitions": {
+        "miss_rate": "真实为故障、被判为正常的比例（漏报）",
+        "false_alarm_rate": "真实为正常、被判为故障的比例（误报）"
+      }
+    }
+  },
+  "noise_robustness": {
+    "10dB": 0.241,
+    "5dB": 0.1434,
+    "0dB": 0.1434
+  },
+  "environment": {
+    "python": "3.14.3",
+    "platform": "Windows-11-10.0.26300-SP0"
+  }
+}

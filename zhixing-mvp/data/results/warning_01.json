@@ -1,0 +1,18 @@
+{
+  "case_id": "warning_01",
+  "position": "1R",
+  "label_true": "outer",
+  "label_pred": "outer",
+  "confidence": 0.8842,
+  "probs": {
+    "normal": 0.0003,
+    "inner": 0.1155,
+    "outer": 0.8842,
+    "ball": 0.0
+  },
+  "features": {
+    "rms": 0.5976,
+    "kurtosis": 6.372,
+    "bpfo_amp": 0.3652
+  }
+}

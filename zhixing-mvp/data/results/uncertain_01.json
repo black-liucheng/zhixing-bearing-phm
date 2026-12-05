@@ -1,0 +1,18 @@
+{
+  "case_id": "uncertain_01",
+  "position": "2L",
+  "label_true": "outer",
+  "label_pred": "inner",
+  "confidence": 0.5801,
+  "probs": {
+    "normal": 0.0,
+    "inner": 0.5801,
+    "outer": 0.4198,
+    "ball": 0.0
+  },
+  "features": {
+    "rms": 0.6671,
+    "kurtosis": 6.22,
+    "bpfo_amp": 0.2885
+  }
+}

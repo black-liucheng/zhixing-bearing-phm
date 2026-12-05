@@ -63,21 +63,22 @@ def windows(x, win=WIN, stride=STRIDE):
     return np.stack([x[i * stride:i * stride + win] for i in range(n)])
 
 
-def split_indices(y, groups):
-    """按记录文件留出测试集：每类取编号最大的那个文件。
+def split_indices(y, groups, pick="max"):
+    """按记录文件留出测试集：每类取编号最大（或最小）的那个文件。
 
-    CWRU 每类四个文件对应 0/1/2/3 hp，编号最大的是 3 hp，
-    等价于「留一个负载做泛化验证」，同时保证测试集四类齐全。
+    CWRU 每类四个文件对应 0/1/2/3 hp，pick="max" 就是留 3 hp（默认），
+    pick="min" 留 0 hp。两种划法都能保证测试集四类齐全，用来检查
+    「换一种划分后指标是否还在同一水平」，也就是可复现性。
     如果改成随机按窗口切，相邻窗口会同时落进训练和测试，指标会虚高。
 
-    返回 (tr, te, test_files)，train.py 和 model/eval.py 共用这一份逻辑。
+    返回 (tr, te, test_files)，train.py / model/eval.py / model/cross_split.py 共用。
     """
     test_files = set()
     for label in sorted(set(y.tolist())):
         files = {g for g, lb in zip(groups, y) if lb == label}
         # 按文件编号的数字排序（字符串排序会把 99 排在 100 后面）
         ordered = sorted(files, key=lambda s: int("".join(c for c in s if c.isdigit()) or 0))
-        test_files.add(ordered[-1])
+        test_files.add(ordered[-1] if pick == "max" else ordered[0])
     te = np.array([i for i, g in enumerate(groups) if g in test_files])
     tr = np.array([i for i, g in enumerate(groups) if g not in test_files])
     return tr, te, test_files
@@ -121,26 +122,13 @@ class BearingCNN(nn.Module):
         return self.fc(self.net(x).squeeze(-1))
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--data", required=True, help="CWRU 原始 .mat 所在目录")
-    ap.add_argument("--out", default="model/best.pt")
-    ap.add_argument("--epochs", type=int, default=20)
-    args = ap.parse_args()
-
-    X, y, groups = build_dataset(args.data)
-    print("样本：", X.shape, "类别分布：", np.bincount(y))
-
-    # 按文件分组划分，并且每类留一个文件做测试。
-    # 具体规则见 split_indices()，评估脚本 model/eval.py 用的是同一个函数。
-    tr, te, test_files = split_indices(y, groups)
-    print("测试文件：", sorted(test_files))
-
+def train_model(X, y, tr, epochs=20):
+    """训练一个 BearingCNN。抽成函数，train.py 与 model/cross_split.py 共用。"""
     net = BearingCNN()
     opt = torch.optim.Adam(net.parameters(), lr=1e-3)
     lossf = nn.CrossEntropyLoss()
 
-    for ep in range(args.epochs):
+    for ep in range(epochs):
         net.train()
         perm = np.random.default_rng(ep).permutation(len(tr))
         total = 0.0
@@ -157,6 +145,28 @@ def main():
         print("epoch %d loss %.4f" % (ep + 1, total / len(tr)))
 
     net.eval()
+    return net
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", required=True, help="CWRU 原始 .mat 所在目录")
+    ap.add_argument("--out", default="model/best.pt")
+    ap.add_argument("--epochs", type=int, default=20)
+    ap.add_argument("--holdout", default="max", choices=["max", "min"],
+                    help="留哪一端负载做测试：max=3hp（默认），min=0hp（换划分做复现性检查）")
+    args = ap.parse_args()
+
+    X, y, groups = build_dataset(args.data)
+    print("样本：", X.shape, "类别分布：", np.bincount(y))
+
+    # 按文件分组划分，并且每类留一个文件做测试。
+    # 具体规则见 split_indices()，评估脚本 model/eval.py 用的是同一个函数。
+    tr, te, test_files = split_indices(y, groups, args.holdout)
+    print("测试文件：", sorted(test_files))
+
+    net = train_model(X, y, tr, args.epochs)
+
     with torch.no_grad():
         pred = net(torch.from_numpy(X[te])).argmax(1).numpy()
     print(confusion_matrix(y[te], pred))

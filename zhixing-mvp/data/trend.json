@@ -1,0 +1,349 @@
+{
+  "generated_at": "2026-12-05",
+  "synthetic": true,
+  "note": "由 normal_01 与 outer_01 的窗口按比例混合构造的模拟退化序列，只用于演示『指标→趋势→分级』链路，不是实测退化数据，不能作为 RUL 精度依据。",
+  "indicator": "包络谱 BPFO 突出度（0~1，归一化，跨案例可比）",
+  "thresholds": {
+    "normal": 0.1,
+    "attention": 0.2,
+    "warning": 0.35
+  },
+  "slope_per_step": 0.01648,
+  "steps_to_severe": 0.0,
+  "level_sequence": [
+    "normal",
+    "attention",
+    "warning",
+    "severe"
+  ],
+  "current": {
+    "step": 39,
+    "alpha": 1.0,
+    "hi": 0.4785,
+    "rms": 1.0,
+    "kurtosis": 7.942,
+    "level": "severe"
+  },
+  "points": [
+    {
+      "step": 0,
+      "alpha": 0.0,
+      "hi": 0.04,
+      "rms": 1.0,
+      "kurtosis": 2.872,
+      "level": "normal"
+    },
+    {
+      "step": 1,
+      "alpha": 0.026,
+      "hi": 0.0397,
+      "rms": 0.9751,
+      "kurtosis": 2.871,
+      "level": "normal"
+    },
+    {
+      "step": 2,
+      "alpha": 0.051,
+      "hi": 0.0387,
+      "rms": 0.9508,
+      "kurtosis": 2.867,
+      "level": "normal"
+    },
+    {
+      "step": 3,
+      "alpha": 0.077,
+      "hi": 0.0371,
+      "rms": 0.9274,
+      "kurtosis": 2.861,
+      "level": "normal"
+    },
+    {
+      "step": 4,
+      "alpha": 0.103,
+      "hi": 0.0348,
+      "rms": 0.9047,
+      "kurtosis": 2.853,
+      "level": "normal"
+    },
+    {
+      "step": 5,
+      "alpha": 0.128,
+      "hi": 0.032,
+      "rms": 0.883,
+      "kurtosis": 2.842,
+      "level": "normal"
+    },
+    {
+      "step": 6,
+      "alpha": 0.154,
+      "hi": 0.0288,
+      "rms": 0.8622,
+      "kurtosis": 2.829,
+      "level": "normal"
+    },
+    {
+      "step": 7,
+      "alpha": 0.179,
+      "hi": 0.0257,
+      "rms": 0.8424,
+      "kurtosis": 2.816,
+      "level": "normal"
+    },
+    {
+      "step": 8,
+      "alpha": 0.205,
+      "hi": 0.0237,
+      "rms": 0.8237,
+      "kurtosis": 2.803,
+      "level": "normal"
+    },
+    {
+      "step": 9,
+      "alpha": 0.231,
+      "hi": 0.0245,
+      "rms": 0.8062,
+      "kurtosis": 2.792,
+      "level": "normal"
+    },
+    {
+      "step": 10,
+      "alpha": 0.256,
+      "hi": 0.0289,
+      "rms": 0.79,
+      "kurtosis": 2.787,
+      "level": "normal"
+    },
+    {
+      "step": 11,
+      "alpha": 0.282,
+      "hi": 0.0368,
+      "rms": 0.775,
+      "kurtosis": 2.791,
+      "level": "normal"
+    },
+    {
+      "step": 12,
+      "alpha": 0.308,
+      "hi": 0.0472,
+      "rms": 0.7615,
+      "kurtosis": 2.807,
+      "level": "normal"
+    },
+    {
+      "step": 13,
+      "alpha": 0.333,
+      "hi": 0.0597,
+      "rms": 0.7495,
+      "kurtosis": 2.841,
+      "level": "normal"
+    },
+    {
+      "step": 14,
+      "alpha": 0.359,
+      "hi": 0.0738,
+      "rms": 0.7391,
+      "kurtosis": 2.898,
+      "level": "normal"
+    },
+    {
+      "step": 15,
+      "alpha": 0.385,
+      "hi": 0.0893,
+      "rms": 0.7303,
+      "kurtosis": 2.981,
+      "level": "normal"
+    },
+    {
+      "step": 16,
+      "alpha": 0.41,
+      "hi": 0.1061,
+      "rms": 0.7231,
+      "kurtosis": 3.096,
+      "level": "attention"
+    },
+    {
+      "step": 17,
+      "alpha": 0.436,
+      "hi": 0.1241,
+      "rms": 0.7177,
+      "kurtosis": 3.246,
+      "level": "attention"
+    },
+    {
+      "step": 18,
+      "alpha": 0.462,
+      "hi": 0.1431,
+      "rms": 0.7141,
+      "kurtosis": 3.433,
+      "level": "attention"
+    },
+    {
+      "step": 19,
+      "alpha": 0.487,
+      "hi": 0.163,
+      "rms": 0.7123,
+      "kurtosis": 3.656,
+      "level": "attention"
+    },
+    {
+      "step": 20,
+      "alpha": 0.513,
+      "hi": 0.1837,
+      "rms": 0.7123,
+      "kurtosis": 3.913,
+      "level": "attention"
+    },
+    {
+      "step": 21,
+      "alpha": 0.538,
+      "hi": 0.2049,
+      "rms": 0.7141,
+      "kurtosis": 4.201,
+      "level": "warning"
+    },
+    {
+      "step": 22,
+      "alpha": 0.564,
+      "hi": 0.2266,
+      "rms": 0.7177,
+      "kurtosis": 4.513,
+      "level": "warning"
+    },
+    {
+      "step": 23,
+      "alpha": 0.59,
+      "hi": 0.2487,
+      "rms": 0.7231,
+      "kurtosis": 4.842,
+      "level": "warning"
+    },
+    {
+      "step": 24,
+      "alpha": 0.615,
+      "hi": 0.2708,
+      "rms": 0.7303,
+      "kurtosis": 5.18,
+      "level": "warning"
+    },
+    {
+      "step": 25,
+      "alpha": 0.641,
+      "hi": 0.293,
+      "rms": 0.7391,
+      "kurtosis": 5.518,
+      "level": "warning"
+    },
+    {
+      "step": 26,
+      "alpha": 0.667,
+      "hi": 0.3148,
+      "rms": 0.7495,
+      "kurtosis": 5.848,
+      "level": "warning"
+    },
+    {
+      "step": 27,
+      "alpha": 0.692,
+      "hi": 0.3362,
+      "rms": 0.7615,
+      "kurtosis": 6.164,
+      "level": "warning"
+    },
+    {
+      "step": 28,
+      "alpha": 0.718,
+      "hi": 0.3571,
+      "rms": 0.775,
+      "kurtosis": 6.46,
+      "level": "severe"
+    },
+    {
+      "step": 29,
+      "alpha": 0.744,
+      "hi": 0.3771,
+      "rms": 0.79,
+      "kurtosis": 6.732,
+      "level": "severe"
+    },
+    {
+      "step": 30,
+      "alpha": 0.769,
+      "hi": 0.3958,
+      "rms": 0.8062,
+      "kurtosis": 6.975,
+      "level": "severe"
+    },
+    {
+      "step": 31,
+      "alpha": 0.795,
+      "hi": 0.4132,
+      "rms": 0.8237,
+      "kurtosis": 7.19,
+      "level": "severe"
+    },
+    {
+      "step": 32,
+      "alpha": 0.821,
+      "hi": 0.4288,
+      "rms": 0.8424,
+      "kurtosis": 7.374,
+      "level": "severe"
+    },
+    {
+      "step": 33,
+      "alpha": 0.846,
+      "hi": 0.4425,
+      "rms": 0.8622,
+      "kurtosis": 7.529,
+      "level": "severe"
+    },
+    {
+      "step": 34,
+      "alpha": 0.872,
+      "hi": 0.4538,
+      "rms": 0.883,
+      "kurtosis": 7.657,
+      "level": "severe"
+    },
+    {
+      "step": 35,
+      "alpha": 0.897,
+      "hi": 0.4629,
+      "rms": 0.9047,
+      "kurtosis": 7.757,
+      "level": "severe"
+    },
+    {
+      "step": 36,
+      "alpha": 0.923,
+      "hi": 0.4696,
+      "rms": 0.9274,
+      "kurtosis": 7.834,
+      "level": "severe"
+    },
+    {
+      "step": 37,
+      "alpha": 0.949,
+      "hi": 0.4743,
+      "rms": 0.9508,
+      "kurtosis": 7.889,
+      "level": "severe"
+    },
+    {
+      "step": 38,
+      "alpha": 0.974,
+      "hi": 0.4772,
+      "rms": 0.9751,
+      "kurtosis": 7.924,
+      "level": "severe"
+    },
+    {
+      "step": 39,
+      "alpha": 1.0,
+      "hi": 0.4785,
+      "rms": 1.0,
+      "kurtosis": 7.942,
+      "level": "severe"
+    }
+  ]
+}

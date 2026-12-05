@@ -58,6 +58,35 @@ python -m venv .venv
 > CWRU 是公开基准集，3 hp 测试集上接近饱和（本机复现为 100%），
 > 对外只能表述为「公开集原型实测」，不能当作现场早期识别率。
 
+## 实验与验证（基线、跨划分、稳定性、趋势）
+
+```bash
+# 传统机器学习基线（手工特征 + SVM），结果自动并入指标表第 7 节
+.venv\Scripts\python model\baseline_svm.py
+
+# 换一种划分（留 0 hp）重训并对比，检查指标是否依赖切分（指标表第 8 节）
+.venv\Scripts\python model\cross_split.py
+
+# CP2 稳定性：连续跑 10 次不崩，输出 model/stability_report.json
+.venv\Scripts\python tools\stability_test.py --runs 10
+
+# 健康趋势原型：模拟退化序列，输出 data/trend.json 与趋势图
+.venv\Scripts\python model\health_trend.py
+```
+
+**抗噪对比（同一批噪声）**：1D-CNN 在 10 dB 时 86%，SVM 只有 24%；
+干净数据上两者都 100%。所以对外不能只说"准确率 100%"，要说清"干净集饱和、
+抗噪上 CNN 有优势、但 5 dB 以下都会失效"。
+
+**案例集共 6 个**：`normal_01`、`inner_01`、`outer_01`、`ball_01` 来自 CWRU 真实记录；
+`uncertain_01`、`warning_01` 是在真实记录上叠加噪声构造的**合成案例**，
+用来演示 attention / warning 两级。`meta.json` 里 `synthetic: true` 的不要计入数据集统计。
+
+## 开发记录
+
+每个板块的「做了什么 / 怎么做的 / 优点 / 缺点 / 怎么验证」记在
+[`docs/模型开发记录.md`](docs/模型开发记录.md)，改口径前先看那份。
+
 `export_cases.py` 一次写三份、字段完全一致，避免三处各写各的：
 
 - `data/results/<case>.json` —— 契约里的单例结果，`server.py` 读它
