@@ -1,5 +1,6 @@
 // 120km/h 速度级 B 型地铁拖车转向架 · 复杂轴箱轴承程序化建模
-// 结构蓝本：机械帝国《120km速度级B型地铁拖车转向架》文件清单 + 文献
+// 结构蓝本：机械帝国《120km速度级B型地铁拖车转向架》文件清单 + free3d《Bogie》
+// （1435mm 标准轨距、轴箱轴承滚子、盘形制动 + 踏面制动）+ 文献
 // 《地铁车辆轴箱轴承异响故障分析研究》（BC2-0111 类双列圆柱滚子轴承）、
 // T/CAMET 04025—2021《城市轨道交通 滚动轴承 地铁车辆轴箱轴承》。
 // 轴箱为工程级细节建模：
@@ -361,6 +362,58 @@ namespace Zhixing.Model
                 var armBox = Box(frame.transform, "AntiRollArm_" + (s < 0 ? "L" : "R"), new Vector3(0.05f, 0.26f, 0.06f), MetalMat);
                 armBox.transform.localPosition = new Vector3(s * 0.85f, AxleCenterY + 0.30f, 0.50f);
             }
+
+            BuildBrakes(frame.transform);
+        }
+
+        // ---------- 制动系统：盘形制动（轴装制动盘+夹钳单元）+ 踏面制动单元 ----------
+        // 依据 free3d《Bogie》模型（1435mm 轨距，含 axle bearing、disk brakes 与 wheel brakes）
+        static void BuildBrakes(Transform frame)
+        {
+            var brakes = new GameObject("BrakeSystem");
+            brakes.transform.SetParent(frame, false);
+
+            // 盘形制动：每根车轴 2 个制动盘（车轮内侧）+ 夹钳单元
+            foreach (var z in new[] { Axle1Z, Axle2Z })
+            {
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    string tag = (z > 0 ? "1" : "2") + (s < 0 ? "L" : "R");
+
+                    // 制动盘（轴装）+ 轮毂
+                    var disc = CylAlongX(brakes.transform, "BrakeDisc_" + tag, 0.035f, 0.30f, DarkMat);
+                    disc.transform.localPosition = new Vector3(s * 0.42f, AxleCenterY, z);
+                    var hub = CylAlongX(brakes.transform, "BrakeDiscHub_" + tag, 0.06f, 0.09f, SteelMat);
+                    hub.transform.localPosition = new Vector3(s * 0.42f, AxleCenterY, z);
+
+                    // 夹钳单元：钳体 + 两块闸片 + 安装吊架（挂在侧梁下方）
+                    var caliper = Box(brakes.transform, "Caliper_" + tag, new Vector3(0.10f, 0.22f, 0.14f), MetalMat);
+                    caliper.transform.localPosition = new Vector3(s * 0.42f, AxleCenterY + 0.36f, z);
+                    var padA = Box(brakes.transform, "CaliperPad_" + tag + "A", new Vector3(0.02f, 0.10f, 0.12f), SealMat);
+                    padA.transform.localPosition = new Vector3(s * 0.42f, AxleCenterY + 0.245f, z);
+                    var padB = Box(brakes.transform, "CaliperPad_" + tag + "B", new Vector3(0.02f, 0.10f, 0.12f), SealMat);
+                    padB.transform.localPosition = new Vector3(s * 0.42f, AxleCenterY + 0.475f, z);
+                    var bracket = Box(brakes.transform, "CaliperBracket_" + tag, new Vector3(0.04f, 0.16f, 0.06f), FrameMat);
+                    bracket.transform.localPosition = new Vector3(s * 0.42f, AxleCenterY + 0.62f, z);
+                }
+            }
+
+            // 踏面制动单元：每轮 1 套（闸瓦 + 吊杆 + 制动缸），挂在侧梁上
+            foreach (var z in new[] { Axle1Z, Axle2Z })
+            {
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    string tag = (z > 0 ? "1" : "2") + (s < 0 ? "L" : "R");
+                    float x = s * WheelLateral;
+
+                    var shoe = Box(brakes.transform, "TreadShoe_" + tag, new Vector3(0.10f, 0.06f, 0.16f), DarkMat);
+                    shoe.transform.localPosition = new Vector3(x, AxleCenterY + WheelRadius - 0.02f, z);
+                    var hanger = Box(brakes.transform, "TreadHanger_" + tag, new Vector3(0.03f, 0.22f, 0.05f), MetalMat);
+                    hanger.transform.localPosition = new Vector3(x, AxleCenterY + WheelRadius + 0.10f, z);
+                    var cyl = CylAlongZ(brakes.transform, "TreadCyl_" + tag, 0.26f, 0.045f, SensorMat);
+                    cyl.transform.localPosition = new Vector3(x, AxleCenterY + 0.62f, z);
+                }
+            }
         }
 
         // ---------- 几何工具 ----------
@@ -392,6 +445,9 @@ namespace Zhixing.Model
 
         static GameObject CylAlongY(Transform parent, string name, float length, float radius, Material mat)
             => Primitive(parent, name, PrimitiveType.Cylinder, mat, new Vector3(radius, length / 2f, radius), Vector3.zero, Quaternion.identity);
+
+        static GameObject CylAlongZ(Transform parent, string name, float length, float radius, Material mat)
+            => Primitive(parent, name, PrimitiveType.Cylinder, mat, new Vector3(radius, length / 2f, radius), Vector3.zero, Quaternion.Euler(90f, 0f, 0f));
 
         static GameObject Box(Transform parent, string name, Vector3 size, Material mat)
             => Primitive(parent, name, PrimitiveType.Cube, mat, size, Vector3.zero, Quaternion.identity);

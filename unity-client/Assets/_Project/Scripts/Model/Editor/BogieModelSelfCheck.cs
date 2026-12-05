@@ -181,6 +181,9 @@ public static class BogieModelSelfCheck
         Check(CountDeep(root, "TractionBeam") == 1, "结构：1 牵引横梁");
         Check(CountDeep(root, "DrawBar") == 2, "结构：牵引拉杆与安装座");
         Check(CountDeep(root, "AntiRoll") == 3, "结构：抗侧滚扭杆与两根扭臂");
+        Check(CountDeep(root, "BrakeDisc") == 8, "结构：4 制动盘 + 4 轮毂（盘形制动）");
+        Check(CountDeep(root, "Caliper") == 16, "结构：4 夹钳（钳体+双闸片+吊架）");
+        Check(CountDeep(root, "Tread") == 12, "结构：4 踏面制动单元（闸瓦+吊杆+制动缸）");
 
         foreach (var pos in BogieBuilder.Positions)
             Check(root.Find("AxleBox_" + pos) != null, "结构：存在轴箱 " + pos);
