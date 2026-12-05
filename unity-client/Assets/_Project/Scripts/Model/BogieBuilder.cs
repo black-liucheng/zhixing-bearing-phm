@@ -1,15 +1,16 @@
-// 120km/h 速度级 B 型地铁拖车转向架 · 程序化建模
-// 结构蓝本：机械帝国《120km速度级B型地铁拖车转向架 sw14 可编辑》模型文件清单
-// （新轴箱左/右前、转臂式轴箱弹簧安装座一系/二系、双圈弹簧、轮对装配、
-//   牵引拉杆/牵引座、抗侧滚扭杆、构架/新构架、制动等 49 个零件），
-// 并结合文献《地铁车辆轴箱轴承异响故障分析研究》（BC2-0111 类双列圆柱滚子
-// 轴承）与 T/CAMET 04025—2021 结构类型。
-// 结构：两根车轴、四个车轮、四个转臂式轴箱（轴箱体/前后端盖/双列滚子轴承
-// 含密封与保持架/转臂+橡胶节点/双圈弹簧/传感器块）、B 型构架（侧梁/端梁/
-// 牵引横梁/牵引拉杆/抗侧滚扭杆）。
-// 参数（B 型地铁）：轴重 14 t、车轮直径 840 mm、轴距 2200 mm、轨距 1435 mm。
-// 纯代码 + Unity 基础几何体，无外部资源，三台机器生成结果一致，可进 git。
-// 归属：吴宣（转向架/轴箱三维建模）。单位：米。
+// 120km/h 速度级 B 型地铁拖车转向架 · 复杂轴箱轴承程序化建模
+// 结构蓝本：机械帝国《120km速度级B型地铁拖车转向架》文件清单 + 文献
+// 《地铁车辆轴箱轴承异响故障分析研究》（BC2-0111 类双列圆柱滚子轴承）、
+// T/CAMET 04025—2021《城市轨道交通 滚动轴承 地铁车辆轴箱轴承》。
+// 轴箱为工程级细节建模：
+//   轴箱体：箱体 + 四角筋板 + 12 螺栓凸台 + 注油嘴 + 传感器安装座；
+//   前端盖/后端盖：盖盘 + 中心凸台 + 中心孔 + 各 6 颗端盖螺栓；
+//   轴承：分段式外圈壳（16 片）+ 三处外圈挡边 + 双内圈带挡边 + 双列 20 滚子
+//         + 冲压保持架（两端圈/中圈 + 20 根兜孔隔条）+ 两端迷宫式双级密封；
+//   防尘挡圈 ×2、车轴轴颈台阶、振动传感器 + 温度传感器；
+//   转臂式定位（转臂 + 橡胶节点）+ 双圈弹簧一系悬挂。
+// 参数（B 型地铁）：轴重 14 t、轮径 840 mm、轴距 2200 mm、轨距 1435 mm。
+// 纯代码 + Unity 基础几何体，无外部资源，可进 git。归属：吴宣。单位：米。
 // 坐标约定：车轴沿 X；1L/2L 在 x<0，1R/2R 在 x>0；轴 1 在 z>0（前），轴 2 在 z<0（后）；轴心高 0.5。
 
 using TMPro;
@@ -20,21 +21,23 @@ namespace Zhixing.Model
 {
     public static class BogieBuilder
     {
-        // ---------- 尺寸（米），B 型地铁拖车转向架近似比例，仅供演示 ----------
-        public const float AxleLength = 2.05f;       // 车轴全长（轴颈外端距）
-        public const float AxleRadius = 0.075f;      // 轴身半径 ~75 mm
-        public const float WheelRadius = 0.42f;      // 车轮半径（840 mm 轮径）
-        public const float WheelThickness = 0.135f;  // 轮宽 ~135 mm
-        public const float WheelLateral = 0.72f;     // 车轮踏面中心横向距离（1435 轨距）
-        public const float AxleBoxLateral = 0.98f;   // 轴箱中心横向距离
-        public const float BearingLateral = 0.80f;   // 轴承（外露示意）横向距离
+        // ---------- 尺寸（米），B 型地铁拖车转向架近似比例 ----------
+        public const float AxleLength = 2.05f;
+        public const float AxleRadius = 0.075f;
+        public const float JournalRadius = 0.095f;   // 轴颈半径（轴承安装位）
+        public const float JournalLength = 0.32f;
+        public const float WheelRadius = 0.42f;
+        public const float WheelThickness = 0.135f;
+        public const float WheelLateral = 0.72f;
+        public const float AxleBoxLateral = 0.98f;
+        public const float BearingLateral = 0.80f;
         public const float AxleCenterY = 0.5f;
-        public const float Axle1Z = 1.10f;           // 轴 1（前），轴距 2200 mm
-        public const float Axle2Z = -1.10f;          // 轴 2（后）
+        public const float Axle1Z = 1.10f;
+        public const float Axle2Z = -1.10f;
 
         public static readonly string[] Positions = { "1L", "1R", "2L", "2R" };
 
-        // ---------- 材质（懒创建；菜单生成时随场景保存，无需外部 .mat 文件） ----------
+        // ---------- 材质（懒创建） ----------
         static Material _body, _metal, _dark, _steel, _ball, _cage, _sensor, _seal, _fault, _frame;
 
         static Material Mat(ref Material slot, string name, Color color, float metallic, float smoothness,
@@ -42,7 +45,7 @@ namespace Zhixing.Model
         {
             if (slot != null) return slot;
             var shader = Shader.Find("Standard");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit"); // 双保险，本工程走 Built-in
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
             var m = new Material(shader) { name = name };
             m.color = color;
             m.SetFloat("_Metallic", metallic);
@@ -68,7 +71,6 @@ namespace Zhixing.Model
         public static Material FrameMat  => Mat(ref _frame,  "Bogie/Frame",  new Color(0.32f, 0.42f, 0.33f), 0.50f, 0.40f);
 
         // ---------- 入口 ----------
-        /// <summary>在 parent 下生成完整 B 型地铁拖车转向架模型（BogieRoot 子物体）。labelFont 传中文字体时才生成中文轴号。</summary>
         public static GameObject Build(Transform parent, TMP_FontAsset labelFont = null)
         {
             var root = new GameObject("BogieRoot");
@@ -89,20 +91,25 @@ namespace Zhixing.Model
             return root;
         }
 
-        // ---------- 车轴 + 车轮 ----------
+        // ---------- 车轴（含轴颈台阶）+ 车轮 ----------
         static void BuildAxle(Transform parent, string name, float z, TMP_FontAsset font)
         {
-            // 空容器（无旋转）：子物体的局部坐标 = 世界坐标，避免旋转圆柱带来的方向错乱
             var axle = new GameObject(name);
             axle.transform.SetParent(parent, false);
             axle.transform.localPosition = new Vector3(0f, AxleCenterY, z);
 
             var shaft = CylAlongX(axle.transform, "Shaft", AxleLength, AxleRadius, MetalMat);
 
+            // 轴颈（轴承安装位，比轴身粗）
+            foreach (var s in new[] { -1f, 1f })
+            {
+                var journal = CylAlongX(axle.transform, s < 0 ? "Journal_L" : "Journal_R", JournalLength, JournalRadius, SteelMat);
+                journal.transform.localPosition = new Vector3(s * BearingLateral, 0f, 0f);
+            }
+
             foreach (var s in new[] { -1f, 1f })
                 BuildWheel(axle.transform, s);
 
-            // 中文轴号（需要中文字体才生成，否则只有四个轴箱的 ASCII 编号）
             if (font != null)
             {
                 var label = new GameObject("AxleLabel");
@@ -124,41 +131,106 @@ namespace Zhixing.Model
             wheel.AddComponent<WheelSpin>();
         }
 
-        // ---------- 转臂式轴箱（含双列滚子轴承、转臂定位、双圈弹簧、传感器） ----------
+        // ---------- 复杂轴箱（工程级细节） ----------
         static void BuildAxleBox(Transform parent, string pos, float side, float z, TMP_FontAsset font)
         {
             var go = new GameObject("AxleBox_" + pos);
             go.transform.SetParent(parent, false);
             go.transform.localPosition = new Vector3(side * AxleBoxLateral, AxleCenterY, z);
 
-            // 轴箱体（全模型唯一带碰撞体的点击区域）
-            var housing = Box(go.transform, "Housing", new Vector3(0.30f, 0.28f, 0.34f), BodyMat);
-            housing.transform.localPosition = Vector3.zero;
+            BuildHousing(go.transform, side);
+            BuildBearing(go.transform, side);
+            BuildSwingArmAndSprings(go.transform, pos, side, z);
+            BuildSensors(go.transform);
+            BuildLabel(go.transform, pos, font);
+
+            var part = go.AddComponent<AxleBoxPart>();
+            part.position = pos;
+            go.AddComponent<AxleBoxController>();
+        }
+
+        // 轴箱体：箱体 + 四角筋板 + 12 螺栓凸台 + 注油嘴 + 传感器安装座
+        static void BuildHousing(Transform box, float side)
+        {
+            var housing = Box(box, "Housing", new Vector3(0.34f, 0.30f, 0.40f), BodyMat);
             housing.AddComponent<BoxCollider>();
 
-            // 前端盖（朝外侧）
-            var cap = CylAlongX(go.transform, "Cap", 0.08f, 0.13f, MetalMat);
-            cap.transform.localPosition = new Vector3(side * 0.19f, 0f, 0f);
+            // 四角竖向筋板
+            foreach (var sx in new[] { -1f, 1f })
+                foreach (var sz in new[] { -1f, 1f })
+                {
+                    var rib = Box(box, "HousingRib_" + (sx < 0 ? "L" : "R") + (sz < 0 ? "R" : "F"),
+                        new Vector3(0.10f, 0.30f, 0.035f), MetalMat);
+                    rib.transform.localPosition = new Vector3(sx * 0.10f, 0f, sz * 0.215f);
+                }
 
-            // 后端盖（朝轮对侧，含防尘挡圈示意）
-            var rearCap = CylAlongX(go.transform, "RearCap", 0.06f, 0.115f, MetalMat);
-            rearCap.transform.localPosition = new Vector3(-side * 0.18f, 0f, 0f);
+            // 端盖螺栓凸台（前后端面各 6 个，与端盖螺栓圈同半径）
+            BossCircle(box.transform, "Boss_F", 6, 0.10f, 0.158f);
+            BossCircle(box.transform, "Boss_R", 6, 0.10f, -0.158f);
 
-            // 传感器块 + 线缆（轴箱顶面，即“传感器安装位置”）
-            var sensor = Box(go.transform, "Sensor", new Vector3(0.09f, 0.06f, 0.08f), SensorMat);
-            sensor.transform.localPosition = new Vector3(0f, 0.17f, 0.10f);
-            var wire = CylAlongY(go.transform, "Wire", 0.05f, 0.012f, DarkMat);
-            wire.transform.localPosition = new Vector3(0f, 0.145f, 0.10f);
+            // 注油嘴（顶部）
+            var nipple = CylAlongY(box.transform, "GreaseNipple", 0.05f, 0.014f, SteelMat);
+            nipple.transform.localPosition = new Vector3(0f, 0.175f, 0.14f);
+            var nippleHead = Sphere(box.transform, "GreaseNippleHead", 0.018f, SteelMat);
+            nippleHead.transform.localPosition = new Vector3(0f, 0.205f, 0.14f);
 
-            // 轴承（朝轮对一侧外露示意）：双列圆柱滚子，BC2-0111 类结构
+            // 传感器安装座（顶部后侧）
+            var mount = Box(box.transform, "SensorMount", new Vector3(0.14f, 0.03f, 0.14f), MetalMat);
+            mount.transform.localPosition = new Vector3(0f, 0.165f, -0.12f);
+
+            // 前端盖：盖盘 + 中心凸台 + 中心孔 + 6 颗螺栓
+            var capDisc = CylAlongX(box.transform, "CapDisc", 0.035f, 0.13f, MetalMat);
+            capDisc.transform.localPosition = new Vector3(side * 0.21f, 0f, 0f);
+            var capHub = CylAlongX(box.transform, "CapHub", 0.05f, 0.07f, MetalMat);
+            capHub.transform.localPosition = new Vector3(side * 0.235f, 0f, 0f);
+            var capBore = CylAlongX(box.transform, "CapBore", 0.02f, 0.05f, DarkMat);
+            capBore.transform.localPosition = new Vector3(side * 0.256f, 0f, 0f);
+            BoltCircle(box.transform, "Bolt_F", 6, 0.10f, side * 0.232f);
+
+            // 后端盖：盖盘 + 中心凸台 + 中心孔 + 6 颗螺栓
+            var rearDisc = CylAlongX(box.transform, "RearCapDisc", 0.03f, 0.115f, MetalMat);
+            rearDisc.transform.localPosition = new Vector3(-side * 0.195f, 0f, 0f);
+            var rearHub = CylAlongX(box.transform, "RearCapHub", 0.04f, 0.06f, MetalMat);
+            rearHub.transform.localPosition = new Vector3(-side * 0.225f, 0f, 0f);
+            var rearBore = CylAlongX(box.transform, "RearCapBore", 0.02f, 0.045f, DarkMat);
+            rearBore.transform.localPosition = new Vector3(-side * 0.246f, 0f, 0f);
+            BoltCircle(box.transform, "Bolt_R", 6, 0.09f, -side * 0.212f);
+
+            // 防尘挡圈（车轴上、轴箱两端面处）
+            foreach (var s in new[] { -1f, 1f })
+            {
+                var dust = CylAlongX(box.transform, s < 0 ? "DustRing_L" : "DustRing_R", 0.014f, 0.085f, DarkMat);
+                dust.transform.localPosition = new Vector3(s * 0.172f, 0f, 0f);
+            }
+        }
+
+        // 双列圆柱滚子轴承（工程级）：分段外圈壳 + 挡边 + 双内圈 + 滚子 + 冲压保持架 + 迷宫密封
+        static void BuildBearing(Transform box, float side)
+        {
             var bearing = new GameObject("Bearing");
-            bearing.transform.SetParent(go.transform, false);
+            bearing.transform.SetParent(box, false);
             bearing.transform.localPosition = new Vector3(-side * (AxleBoxLateral - BearingLateral), 0f, 0f);
 
-            var outer = CylAlongX(bearing.transform, "OuterRing", 0.17f, 0.16f, SteelMat);
-            var inner = CylAlongX(bearing.transform, "InnerRing", 0.24f, 0.095f, SteelMat);
+            // 外圈：16 片分段壳（内部可见滚子）+ 三处挡边（两端 + 中部）
+            RingShell(bearing.transform, "OuterSeg", 16, 0.155f, 0.02f, 0.20f, SteelMat);
+            var ribA = CylAlongX(bearing.transform, "OuterRib_A", 0.018f, 0.168f, SteelMat);
+            ribA.transform.localPosition = new Vector3(-0.105f, 0f, 0f);
+            var ribMid = CylAlongX(bearing.transform, "OuterRib_Mid", 0.016f, 0.168f, SteelMat);
+            ribMid.transform.localPosition = Vector3.zero;
+            var ribB = CylAlongX(bearing.transform, "OuterRib_B", 0.018f, 0.168f, SteelMat);
+            ribB.transform.localPosition = new Vector3(0.105f, 0f, 0f);
 
-            // 双列滚子：每列 10 个，沿车轴方向两排
+            // 双内圈（两段）+ 内侧挡边
+            var innerA = CylAlongX(bearing.transform, "InnerRing_A", 0.082f, 0.093f, SteelMat);
+            innerA.transform.localPosition = new Vector3(-0.048f, 0f, 0f);
+            var innerRibA = CylAlongX(bearing.transform, "InnerRib_A", 0.014f, 0.116f, SteelMat);
+            innerRibA.transform.localPosition = new Vector3(-0.093f, 0f, 0f);
+            var innerB = CylAlongX(bearing.transform, "InnerRing_B", 0.082f, 0.093f, SteelMat);
+            innerB.transform.localPosition = new Vector3(0.048f, 0f, 0f);
+            var innerRibB = CylAlongX(bearing.transform, "InnerRib_B", 0.014f, 0.116f, SteelMat);
+            innerRibB.transform.localPosition = new Vector3(0.093f, 0f, 0f);
+
+            // 双列滚子：每列 10 个
             var rollers = new GameObject("Rollers");
             rollers.transform.SetParent(bearing.transform, false);
             int rollerIdx = 0;
@@ -167,53 +239,84 @@ namespace Zhixing.Model
                 for (int i = 0; i < 10; i++)
                 {
                     float a = i * Mathf.PI * 2f / 10f;
-                    var roller = CylAlongX(rollers.transform, "Roller_" + rollerIdx++, 0.09f, 0.021f, RollerMat);
+                    var roller = CylAlongX(rollers.transform, "Roller_" + rollerIdx++, 0.075f, 0.020f, RollerMat);
                     roller.transform.localPosition = new Vector3(rowX, Mathf.Sin(a) * 0.128f, Mathf.Cos(a) * 0.128f);
                 }
             }
 
-            // 保持架：两端架圈 + 中隔圈（三片薄圆盘，对应双列结构）
-            var cageA = CylAlongX(bearing.transform, "CageA", 0.02f, 0.138f, CageMat);
-            cageA.transform.localPosition = new Vector3(0f, 0f, -0.075f);
-            var cageMid = CylAlongX(bearing.transform, "CageMid", 0.015f, 0.138f, CageMat);
+            // 冲压保持架：两端圈 + 中圈 + 每列 10 根兜孔隔条
+            var cageA = CylAlongX(bearing.transform, "CageA", 0.012f, 0.135f, CageMat);
+            cageA.transform.localPosition = new Vector3(-0.088f, 0f, 0f);
+            var cageMid = CylAlongX(bearing.transform, "CageMid", 0.012f, 0.135f, CageMat);
             cageMid.transform.localPosition = Vector3.zero;
-            var cageB = CylAlongX(bearing.transform, "CageB", 0.02f, 0.138f, CageMat);
-            cageB.transform.localPosition = new Vector3(0f, 0f, 0.075f);
+            var cageB = CylAlongX(bearing.transform, "CageB", 0.012f, 0.135f, CageMat);
+            cageB.transform.localPosition = new Vector3(0.088f, 0f, 0f);
+            int barIdx = 0;
+            foreach (var rowX in new[] { -0.045f, 0.045f })
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    float a = (i + 0.5f) * Mathf.PI * 2f / 10f; // 与滚子错开半格
+                    var bar = Box(bearing.transform, "CageBar_" + barIdx++, new Vector3(0.075f, 0.012f, 0.018f), CageMat);
+                    bar.transform.localPosition = new Vector3(rowX, Mathf.Sin(a) * 0.140f, Mathf.Cos(a) * 0.140f);
+                    bar.transform.localRotation = Quaternion.Euler(a * Mathf.Rad2Deg, 0f, 0f);
+                }
+            }
 
-            // 密封：轴承两端橡胶密封圈
-            var sealA = CylAlongX(bearing.transform, "SealA", 0.025f, 0.115f, SealMat);
-            sealA.transform.localPosition = new Vector3(0f, 0f, -0.095f);
-            var sealB = CylAlongX(bearing.transform, "SealB", 0.025f, 0.115f, SealMat);
-            sealB.transform.localPosition = new Vector3(0f, 0f, 0.095f);
+            // 迷宫式双级密封（两端：外级大圈 + 内级小圈，错台布置）
+            var sealA = CylAlongX(bearing.transform, "SealA", 0.014f, 0.118f, SealMat);
+            sealA.transform.localPosition = new Vector3(-0.125f, 0f, 0f);
+            var sealA2 = CylAlongX(bearing.transform, "SealA2", 0.010f, 0.102f, SealMat);
+            sealA2.transform.localPosition = new Vector3(-0.112f, 0f, 0f);
+            var sealB = CylAlongX(bearing.transform, "SealB", 0.014f, 0.118f, SealMat);
+            sealB.transform.localPosition = new Vector3(0.125f, 0f, 0f);
+            var sealB2 = CylAlongX(bearing.transform, "SealB2", 0.010f, 0.102f, SealMat);
+            sealB2.transform.localPosition = new Vector3(0.112f, 0f, 0f);
 
-            // 故障部位标记（默认隐藏）：外圈在上、内圈在下；滚动体故障用 Roller_0 变色
+            // 故障部位标记（默认隐藏）
             var fOuter = Sphere(bearing.transform, "FaultOuter", 0.028f, FaultMat);
             fOuter.transform.localPosition = new Vector3(0f, 0.16f, 0f);
             fOuter.SetActive(false);
             var fInner = Sphere(bearing.transform, "FaultInner", 0.024f, FaultMat);
             fInner.transform.localPosition = new Vector3(0f, 0.095f, 0f);
             fInner.SetActive(false);
+        }
 
-            // 转臂式定位：转臂沿纵向伸向转向架中心，末端为橡胶节点（连接构架）
-            float dir = z > 0f ? 1f : -1f; // 朝转向架中心方向
-            var arm = Box(go.transform, "SwingArm", new Vector3(0.10f, 0.09f, 0.55f), MetalMat);
+        // 转臂式定位 + 弹簧安装座 + 双圈弹簧
+        static void BuildSwingArmAndSprings(Transform box, string pos, float side, float z)
+        {
+            float dir = z > 0f ? 1f : -1f;
+            var arm = Box(box, "SwingArm", new Vector3(0.10f, 0.09f, 0.55f), MetalMat);
             arm.transform.localPosition = new Vector3(0f, -0.02f, -dir * 0.30f);
-            var joint = CylAlongY(go.transform, "ArmJoint", 0.12f, 0.05f, SealMat);
+            var joint = CylAlongY(box, "ArmJoint", 0.12f, 0.05f, SealMat);
             joint.transform.localPosition = new Vector3(0f, 0.10f, -dir * 0.575f);
 
-            // 弹簧安装座（转臂式轴箱弹簧安装座）
-            var seat = Box(go.transform, "SpringSeat", new Vector3(0.18f, 0.04f, 0.20f), MetalMat);
+            var seat = Box(box, "SpringSeat", new Vector3(0.18f, 0.04f, 0.20f), MetalMat);
             seat.transform.localPosition = new Vector3(0f, 0.16f, 0f);
 
-            // 一系悬挂双圈弹簧（外圈 + 内圈，连接轴箱与构架侧梁）
-            var springOut = CylAlongY(go.transform, "Spring_" + pos + "_Outer", 0.30f, 0.055f, DarkMat);
+            var springOut = CylAlongY(box, "Spring_" + pos + "_Outer", 0.30f, 0.055f, DarkMat);
             springOut.transform.localPosition = new Vector3(0f, 0.33f, 0f);
-            var springIn = CylAlongY(go.transform, "Spring_" + pos + "_Inner", 0.30f, 0.032f, SteelMat);
+            var springIn = CylAlongY(box, "Spring_" + pos + "_Inner", 0.30f, 0.032f, SteelMat);
             springIn.transform.localPosition = new Vector3(0f, 0.33f, 0f);
+        }
 
-            // 编号标签（世界空间 TMP；"1L" 是 ASCII，TMP 默认字体即可显示）
+        // 传感器组：振动传感器 + 支架 + 线缆 + 温度传感器
+        static void BuildSensors(Transform box)
+        {
+            var bracket = Box(box, "SensorBracket", new Vector3(0.12f, 0.015f, 0.09f), MetalMat);
+            bracket.transform.localPosition = new Vector3(0f, 0.185f, -0.12f);
+            var sensor = Box(box, "Sensor", new Vector3(0.08f, 0.05f, 0.07f), SensorMat);
+            sensor.transform.localPosition = new Vector3(0f, 0.215f, -0.12f);
+            var wire = CylAlongY(box, "Wire", 0.08f, 0.012f, DarkMat);
+            wire.transform.localPosition = new Vector3(0f, 0.255f, -0.12f);
+            var temp = CylAlongY(box, "TempSensor", 0.035f, 0.02f, SensorMat);
+            temp.transform.localPosition = new Vector3(0.05f, 0.19f, -0.16f);
+        }
+
+        static void BuildLabel(Transform box, string pos, TMP_FontAsset font)
+        {
             var label = new GameObject("Label");
-            label.transform.SetParent(go.transform, false);
+            label.transform.SetParent(box, false);
             label.transform.localPosition = new Vector3(0f, 0.82f, 0.42f);
             var tmp = label.AddComponent<TextMeshPro>();
             tmp.text = pos;
@@ -222,11 +325,6 @@ namespace Zhixing.Model
             var f = font != null ? font : DefaultTmpFont();
             if (f != null) tmp.font = f;
             label.AddComponent<FaceCamera>();
-
-            // 脚本挂载（AxleBoxPart 内部按需解析子物体，先后顺序安全）
-            var part = go.AddComponent<AxleBoxPart>();
-            part.position = pos;
-            go.AddComponent<AxleBoxController>();
         }
 
         // ---------- 构架：两根侧梁 + 两根端梁 + 牵引横梁 + 牵引拉杆 + 抗侧滚扭杆 ----------
@@ -235,32 +333,27 @@ namespace Zhixing.Model
             var frame = new GameObject("Frame");
             frame.transform.SetParent(parent, false);
 
-            float beamY = AxleCenterY + 0.62f; // 侧梁/端梁高度（一系弹簧上方）
+            float beamY = AxleCenterY + 0.62f;
 
-            // 侧梁（贯穿两轴箱上方，双圈弹簧的安装基座）
             foreach (var s in new[] { -1f, 1f })
             {
                 var beam = Box(frame.transform, "SideBeam_" + (s < 0 ? "L" : "R"), new Vector3(0.22f, 0.16f, 3.4f), FrameMat);
                 beam.transform.localPosition = new Vector3(s * AxleBoxLateral, beamY, 0f);
             }
 
-            // 端梁（构架两端，连接两侧梁端部）
             var endF = Box(frame.transform, "EndBeam_F", new Vector3(1.98f, 0.14f, 0.20f), FrameMat);
             endF.transform.localPosition = new Vector3(0f, beamY, 1.06f);
             var endR = Box(frame.transform, "EndBeam_R", new Vector3(1.98f, 0.14f, 0.20f), FrameMat);
             endR.transform.localPosition = new Vector3(0f, beamY, -1.06f);
 
-            // 牵引横梁（转向架中部，安装牵引拉杆）
             var tracBeam = Box(frame.transform, "TractionBeam", new Vector3(1.98f, 0.14f, 0.22f), FrameMat);
             tracBeam.transform.localPosition = new Vector3(0f, beamY - 0.06f, 0f);
 
-            // 牵引拉杆（拖车转向架与车体的牵引连接，向车体外侧延伸示意）
             var draw = Box(frame.transform, "DrawBar", new Vector3(0.14f, 0.12f, 0.95f), DarkMat);
             draw.transform.localPosition = new Vector3(0f, beamY - 0.24f, 0.58f);
             var mount = Box(frame.transform, "DrawBarMount", new Vector3(0.34f, 0.10f, 0.16f), MetalMat);
             mount.transform.localPosition = new Vector3(0f, beamY - 0.30f, 0.12f);
 
-            // 抗侧滚扭杆（横跨两侧的细杆 + 两根扭臂）
             var antiRoll = CylAlongX(frame.transform, "AntiRoll", 1.7f, 0.022f, SteelMat);
             antiRoll.transform.localPosition = new Vector3(0f, AxleCenterY + 0.36f, 0.50f);
             foreach (var s in new[] { -1f, 1f })
@@ -270,7 +363,7 @@ namespace Zhixing.Model
             }
         }
 
-        // ---------- 基础几何体工具 ----------
+        // ---------- 几何工具 ----------
         static void StripCollider(GameObject go)
         {
             var col = go.GetComponent<Collider>();
@@ -305,6 +398,42 @@ namespace Zhixing.Model
 
         static GameObject Sphere(Transform parent, string name, float radius, Material mat)
             => Primitive(parent, name, PrimitiveType.Sphere, mat, Vector3.one * (radius * 2f), Vector3.zero, Quaternion.identity);
+
+        /// <summary>分段圆环壳：segments 片平板围成一圈（内部中空，可看到滚子）。</summary>
+        static void RingShell(Transform parent, string prefix, int segments, float radius, float thickness, float length, Material mat)
+        {
+            float step = Mathf.PI * 2f / segments;
+            float tanSize = 2f * radius * Mathf.Tan(step / 2f) * 1.02f;
+            for (int i = 0; i < segments; i++)
+            {
+                float a = i * step;
+                var seg = Box(parent, prefix + "_" + i, new Vector3(length, thickness, tanSize), mat);
+                seg.transform.localPosition = new Vector3(0f, Mathf.Sin(a) * radius, Mathf.Cos(a) * radius);
+                seg.transform.localRotation = Quaternion.Euler(a * Mathf.Rad2Deg, 0f, 0f);
+            }
+        }
+
+        /// <summary>端盖螺栓圈：count 颗螺栓头，均布在半径 radius 的圆上（x 为轴向位置）。</summary>
+        static void BoltCircle(Transform parent, string prefix, int count, float radius, float x)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float a = i * Mathf.PI * 2f / count;
+                var head = CylAlongX(parent, prefix + "_" + i, 0.02f, 0.016f, SteelMat);
+                head.transform.localPosition = new Vector3(x, Mathf.Sin(a) * radius, Mathf.Cos(a) * radius);
+            }
+        }
+
+        /// <summary>轴箱体螺栓凸台圈。</summary>
+        static void BossCircle(Transform parent, string prefix, int count, float radius, float x)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float a = i * Mathf.PI * 2f / count;
+                var boss = CylAlongX(parent, prefix + "_" + i, 0.025f, 0.045f, MetalMat);
+                boss.transform.localPosition = new Vector3(x, Mathf.Sin(a) * radius, Mathf.Cos(a) * radius);
+            }
+        }
 
         static TMP_FontAsset DefaultTmpFont()
         {
