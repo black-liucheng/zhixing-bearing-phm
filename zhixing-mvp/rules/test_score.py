@@ -1,10 +1,17 @@
 # -*- coding: utf-8 -*-
-"""score.py 的自测：把几种典型打法跑一遍，看分数和评级对不对。
+"""四轴箱结算评分的验收自测：两套官方用例 + 边界与异常。
 
 跑法（在 zhixing-mvp 目录下）：
     python rules/test_score.py
 或：
     python -m rules.test_score
+
+两套官方用例来自《目前每人任务.docx》涂李康第 2 条：
+    用例 A  四箱全对且三分钟内完成 -> 预期 100
+    用例 B  只把 2L 的动作和时限都选错，其他条件相同 -> 预期 87.5
+
+注意：刘晨的 scenario.json 尚未交付，这里用与队伍文档一致的内置 fixture。
+他交付后把 FIXTURE_* 换成读真实文件即可，预期分数不变。
 """
 
 import json
@@ -16,119 +23,159 @@ MVP = os.path.dirname(HERE)
 REPO = os.path.dirname(MVP)
 sys.path.insert(0, HERE)
 
-from score import settle  # noqa: E402
+from score import settle, build_cases  # noqa: E402
 
-SCORE_JSON = os.path.join(REPO, "unity方案", "score_v1.1_draft.json")
-CASES_JSON = os.path.join(REPO, "unity方案", "cases.json")
+SCORE_JSON = os.path.join(REPO, "unity方案", "score.json")
 
 
-def load():
+# ------------------------------------------------------------------ fixture
+# 与《目前每人任务.docx》的固定场次完全一致：
+#   1L normal_01 正常 / 1R warning_01 预警 / 2L uncertain_01 关注 / 2R outer_01 严重
+# 2L 是加噪演示样本：模型判"内圈 58.01%"，真值是外圈，等级落在关注。
+FIXTURE_SCENARIO = {
+    "bindings": [
+        {"position": "1L", "case_id": "normal_01"},
+        {"position": "1R", "case_id": "warning_01"},
+        {"position": "2L", "case_id": "uncertain_01"},
+        {"position": "2R", "case_id": "outer_01"},
+    ]
+}
+
+FIXTURE_CASES = [
+    {"case_id": "normal_01", "position": "1L", "label_true": "normal",
+     "label_pred": "normal", "confidence": 0.96},
+    {"case_id": "warning_01", "position": "1R", "label_true": "outer",
+     "label_pred": "outer", "confidence": 0.79},
+    {"case_id": "uncertain_01", "position": "2L", "label_true": "outer",
+     "label_pred": "inner", "confidence": 0.5801},
+    {"case_id": "outer_01", "position": "2R", "label_true": "outer",
+     "label_pred": "outer", "confidence": 0.94},
+]
+
+
+def load_cfg():
     with open(SCORE_JSON, "r", encoding="utf-8") as f:
-        cfg = json.load(f)
-    with open(CASES_JSON, "r", encoding="utf-8") as f:
-        cases = json.load(f)["cases"]
-    return cfg, cases
+        return json.load(f)
 
 
-def perfect(cases, cfg, elapsed=150.0):
-    """一局全对：可疑轴箱都标了、都诊断了、处置和工单字段全对。"""
+def perfect(cfg, elapsed=170.0):
+    """用例 A：四箱全对。"""
     axles = {}
-    for c in cases:
-        exp = cfg["expected_disposition"][c["level"]]
-        suspicious = c["level"] != "normal"
-        axles[c["position"]] = {
-            "flagged": suspicious,
-            "diagnosed": suspicious,
-            "disposition": exp,
+    for b in FIXTURE_SCENARIO["bindings"]:
+        pos = b["position"]
+        case = next(c for c in FIXTURE_CASES if c["case_id"] == b["case_id"])
+        # 用规则引擎定等级，避免手写等级与 warning_rules 不一致
+        level = build_cases({"bindings": [b]}, [case])[pos]["level"]
+        axles[pos] = {
+            "diagnosed": True,
+            "diagnosis_case_id": b["case_id"],
+            "action": cfg["expected_action"][level],
             "workorder": {
-                "position": c["position"],
-                "action": exp,
-                "deadline": cfg["deadline_bucket"][c["level"]],
+                "position": pos,
+                "deadline": cfg["expected_deadline"][level],
             },
         }
     return {"elapsed_sec": elapsed, "axles": axles}
 
 
-def run(title, state, cases, cfg, expect_total, expect_grade):
-    r = settle(state, cases, cfg)
+# ------------------------------------------------------------------ 跑测
+
+def run(title, state, cfg, expect_total, expect_grade, show_rows=False):
+    r = settle(state, FIXTURE_SCENARIO, FIXTURE_CASES, cfg)
     ok = r["total"] == expect_total and r["grade"] == expect_grade
-    mark = "PASS" if ok else "FAIL"
-    print("[%s] %-34s 总分 %3d  评级 %s   分项 %s"
-          % (mark, title, r["total"], r["grade"], r["items"]))
+    print("[%s] %-32s 总分 %6.2f  评级 %s  分项 %s"
+          % ("PASS" if ok else "FAIL", title, r["total"], r["grade"], r["items"]))
     if not ok:
-        print("        期望 %d / %s，实际 %d / %s"
+        print("        期望 %.2f / %s，实际 %.2f / %s"
               % (expect_total, expect_grade, r["total"], r["grade"]))
+    if show_rows or not ok:
         for row in r["axles"]:
-            print("        %s %s -> %s" % (row["position"], row["level"], row["notes"]))
-    return ok
+            print("        %-2s %-9s 诊断%5.2f 处置%5.2f 工单%5.2f  %s"
+                  % (row["position"], row["level"], row["diagnosis"],
+                     row["disposition"], row["workorder"], row["notes"]))
+    return ok, r
 
 
 def main():
-    cfg, cases = load()
-    print("案例数 %d，权重 %s，限时 %ss\n"
-          % (len(cases), cfg["weights"], cfg["time_limit_sec"]))
+    cfg = load_cfg()
+    print("score.json v%s  权重 %s  限时 %ss"
+          % (cfg["version"], cfg["weights"], cfg["time_limit_sec"]))
+    print("场次：" + " / ".join("%s=%s" % (b["position"], b["case_id"])
+                              for b in FIXTURE_SCENARIO["bindings"]))
+    print()
 
-    results = []
+    ok_list = []
 
-    # 1. 全对，2 分 30 秒完成
-    results.append(run("全对 / 150s", perfect(cases, cfg, 150.0),
-                       cases, cfg, 100, "S"))
+    # ---- 两套官方用例 ----
+    print("【官方验收用例】")
+    ok, _ = run("用例A 四箱全对 170s -> 100", perfect(cfg, 170), cfg, 100, "S")
+    ok_list.append(ok)
+    print()
 
-    # 2. 全对但刚好卡在 3 分钟
-    results.append(run("全对 / 180s 卡线", perfect(cases, cfg, 180.0),
-                       cases, cfg, 100, "S"))
+    # 用例 B：只把 2L 的动作和时限都选错
+    s = perfect(cfg, 170)
+    s["axles"]["2L"]["action"] = "immediate"          # 应为 recheck（复测）
+    s["axles"]["2L"]["workorder"]["deadline"] = "now"  # 应为 7d
+    ok, b = run("用例B 2L 动作+时限都错 -> 87.5", s, cfg, 87.5, "A", show_rows=True)
+    ok_list.append(ok)
 
-    # 3. 全对但超 30 秒
-    results.append(run("全对 / 210s 超 30s", perfect(cases, cfg, 210.0),
-                       cases, cfg, 95, "S"))
+    # 用例 B 的扣分明细（结算页要逐项说明）
+    print("\n  用例 B 的 12.5 分拆解：")
+    print("    2L 处置  选 immediate，参考 recheck  -> 0 / 7.5   扣 7.5")
+    print("    2L 工单  时限选 now，参考 7d          -> 0 / 5     扣 5.0")
+    print("    其余三箱与诊断、用时全部满分         -> 87.5")
+    print("    合计扣分 7.5 + 5.0 = 12.5，100 - 12.5 = 87.5 ✓")
+    print()
 
-    # 4. 全对但超 60 秒，耗时项扣光
-    results.append(run("全对 / 240s 超 60s", perfect(cases, cfg, 240.0),
-                       cases, cfg, 90, "S"))
+    # ---- 用时边界（文档：180 内 10 / 181-210 半 / >210 无） ----
+    print("【用时档位边界】")
+    for sec, exp in [(0, 100), (180, 100), (181, 95), (210, 95), (211, 90), (240, 90)]:
+        ok, _ = run("用时 %ds" % sec, perfect(cfg, sec), cfg, exp,
+                    "S" if exp >= 90 else "A" if exp >= 75 else "B" if exp >= 60 else "C")
+        ok_list.append(ok)
+    print()
 
-    # 5. 漏掉 1R（滚动体，关注级）整个轴箱没处理
-    s = perfect(cases, cfg)
-    s["axles"]["1R"] = {"flagged": False, "diagnosed": False,
-                        "disposition": None, "workorder": {}}
-    results.append(run("漏报 1R 整轴箱", s, cases, cfg, 78, "A"))
+    # ---- 单点异常 ----
+    print("【单点异常】")
+    s = perfect(cfg)
+    s["axles"]["2L"]["diagnosis_case_id"] = "outer_01"   # 诊断结果绑错箱
+    ok, _ = run("2L 诊断绑错箱 -> 90", s, cfg, 90, "S")
+    ok_list.append(ok)
 
-    # 6. 所有处置都欠一档（该立即扣修的选成计划修）
-    s = perfect(cases, cfg)
-    order = cfg["dispositions"]
-    ids = [d["id"] for d in order]
-    for pos, st in s["axles"].items():
-        i = ids.index(st["disposition"])
-        st["disposition"] = ids[max(0, i - 1)]
-        st["workorder"]["action"] = st["disposition"]
-    # 40 + (7.5 一致的 1L + 3.75×3) + (20 - 3×5/3) + 10 = 83.75 -> 84
-    results.append(run("全部处置欠一档", s, cases, cfg, 84, "A"))
+    s = perfect(cfg)
+    s["axles"]["2L"]["diagnosed"] = False                  # 漏跑诊断
+    ok, _ = run("2L 漏跑诊断 -> 90", s, cfg, 90, "S")
+    ok_list.append(ok)
 
-    # 7. 正常轴箱 1L 误报（但处置仍选对）
-    s = perfect(cases, cfg)
-    s["axles"]["1L"]["flagged"] = True
-    results.append(run("1L 误报 / 处置仍对", s, cases, cfg, 90, "S"))
+    s = perfect(cfg)
+    s["axles"]["2L"]["action"] = "immediate"               # 只动作错
+    ok, _ = run("2L 只动作错(过度处置) -> 92.5", s, cfg, 92.5, "S")
+    ok_list.append(ok)
 
-    # 8. 正常轴箱 1L 误报且过度处置
-    s = perfect(cases, cfg)
-    s["axles"]["1L"]["flagged"] = True
-    s["axles"]["1L"]["diagnosed"] = True
-    s["axles"]["1L"]["disposition"] = "immediate"
-    s["axles"]["1L"]["workorder"]["action"] = "immediate"
-    s["axles"]["1L"]["workorder"]["deadline"] = "now"
-    # 30 + 22.5 + (5/3 + 15) + 10 = 79.17 -> 79
-    results.append(run("1L 误报 + 过度处置", s, cases, cfg, 79, "A"))
+    s = perfect(cfg)
+    s["axles"]["2L"]["workorder"]["deadline"] = "now"      # 只时限错
+    ok, _ = run("2L 只时限错 -> 95", s, cfg, 95, "S")
+    ok_list.append(ok)
 
-    # 9. 什么都不做（只按了提交）
-    results.append(run("什么都不做", {"elapsed_sec": 20.0, "axles": {}},
-                       cases, cfg, 20, "C"))
+    s = perfect(cfg)
+    s["axles"]["1R"]["workorder"]["position"] = "1L"       # 工单轴箱填错
+    ok, _ = run("1R 工单轴箱填错 -> 95", s, cfg, 95, "S")
+    ok_list.append(ok)
 
-    # 10. 降级到 2 案例时权重自动均分（对应检查点 CP3 的砍案例预案）
-    two = [c for c in cases if c["level"] in ("normal", "severe")]
-    results.append(run("只有 2 案例 / 全对", perfect(two, cfg),
-                       two, cfg, 100, "S"))
+    s = perfect(cfg)
+    s["axles"]["1L"]["action"] = "immediate"               # 正常箱过度处置
+    ok, _ = run("1L 正常箱过度处置 -> 92.5", s, cfg, 92.5, "S")
+    ok_list.append(ok)
+    print()
 
-    print("\n%d / %d 通过" % (sum(results), len(results)))
-    return 0 if all(results) else 1
+    # ---- 极端 ----
+    print("【极端】")
+    ok, _ = run("什么都不做 20s -> 10", {"elapsed_sec": 20, "axles": {}}, cfg, 10, "C")
+    ok_list.append(ok)
+    print()
+
+    print("%d / %d 通过" % (sum(ok_list), len(ok_list)))
+    return 0 if all(ok_list) else 1
 
 
 if __name__ == "__main__":
