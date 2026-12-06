@@ -24,7 +24,7 @@
 
   "actions": [
     { "id": "continue",  "label": "继续监测", "order_text": "按计划继续监测",       "deadline": "none" },
-    { "id": "recheck",   "label": "复测",     "order_text": "7 天内复测并核对传感器", "deadline": "7d" },
+    { "id": "recheck",   "label": "安排复测", "order_text": "7 天内复测并核对传感器", "deadline": "7d" },
     { "id": "plan",      "label": "专项检查", "order_text": "48 小时内专项检查",      "deadline": "48h" },
     { "id": "immediate", "label": "立即扣修", "order_text": "立即扣修并人工复核",     "deadline": "now" }
   ],
@@ -37,7 +37,7 @@
   },
 
   "deadline_options": [
-    { "id": "none", "label": "不设时限" },
+    { "id": "none", "label": "按计划" },
     { "id": "7d",   "label": "7 天内" },
     { "id": "48h",  "label": "48 小时内" },
     { "id": "now",  "label": "立即" }
