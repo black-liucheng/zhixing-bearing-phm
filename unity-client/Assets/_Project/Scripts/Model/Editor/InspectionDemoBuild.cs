@@ -48,11 +48,13 @@ public static class InspectionDemoBuild
         }
 
         dashboard.modelCamera = CreateCamera();
-        CreateLight("Main Light", new Vector3(49, -35, 0), 1.25f, new Color(1, 0.94f, 0.86f));
-        CreateLight("Fill Light", new Vector3(22, 135, 0), 0.80f, new Color(0.65f, 0.81f, 1));
+        CreateLight("Main Light", new Vector3(49, -35, 0), 1.32f, new Color(1, 0.91f, 0.80f));
+        CreateLight("Fill Light", new Vector3(18, 138, 0), 0.82f, new Color(0.54f, 0.72f, 1));
+        CreateLight("Rim Light", new Vector3(30, 220, 0), 0.68f, new Color(0.65f, 0.96f, 1));
         RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.48f, 0.54f, 0.61f);
+        RenderSettings.ambientLight = new Color(0.34f, 0.42f, 0.51f);
         dashboard.track = CreateTrack();
+        ApplyBogieMaterials(dashboard.bogieModel);
 
         if (!EditorSceneManager.SaveScene(scene, ScenePath))
             throw new IOException("无法保存巡检演示场景");
@@ -65,7 +67,7 @@ public static class InspectionDemoBuild
         var camera = new GameObject("Model Camera").AddComponent<Camera>();
         camera.transform.SetPositionAndRotation(new Vector3(2.6f, 2.8f, -3.7f), Quaternion.Euler(26, -35, 0));
         camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = new Color32(31, 47, 62, 255);
+        camera.backgroundColor = new Color32(26, 42, 57, 255);
         camera.fieldOfView = 37;
         camera.nearClipPlane = 0.03f;
         camera.farClipPlane = 40;
@@ -79,6 +81,35 @@ public static class InspectionDemoBuild
         light.transform.rotation = Quaternion.Euler(angles);
         light.intensity = intensity;
         light.color = color;
+        if (name == "Main Light")
+        {
+            light.shadows = LightShadows.Soft;
+            light.shadowStrength = 0.65f;
+        }
+    }
+
+    static void ApplyBogieMaterials(Transform model)
+    {
+        var frame = CreateMaterial("Bogie enamel", new Color32(73, 117, 143, 255), 0.32f);
+        var steel = CreateMaterial("Bogie steel", new Color32(147, 168, 191, 255), 0.48f);
+        var rubber = CreateMaterial("Bogie dark steel", new Color32(52, 70, 85, 255), 0.22f);
+        foreach (var mesh in model.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            var materials = mesh.sharedMaterials;
+            for (int i = 0; i < materials.Length; i++)
+            {
+                switch (materials[i]?.name)
+                {
+                    case "M_Frame": materials[i] = frame; break;
+                    case "M_Metal":
+                    case "M_Steel":
+                    case "M_Roller": materials[i] = steel; break;
+                    case "M_Seal":
+                    case "M_Dark": materials[i] = rubber; break;
+                }
+            }
+            mesh.sharedMaterials = materials;
+        }
     }
 
     static GameObject CreateTrack()
@@ -87,6 +118,10 @@ public static class InspectionDemoBuild
         var rail = CreateMaterial("Rail steel", new Color32(100, 123, 140, 255));
         var sleeper = CreateMaterial("Sleeper", new Color32(46, 62, 74, 255));
         var baseMaterial = CreateMaterial("Track bed", new Color32(28, 42, 55, 255));
+        var platform = CreateMaterial("Depot deck", new Color32(55, 75, 92, 255));
+        var safetyStripe = CreateMaterial("Depot safety stripe", new Color32(199, 151, 64, 255));
+        AddBlock(track.transform, "Depot floor", new Vector3(0, -0.11f, 0),
+            new Vector3(4.06f, 0.15f, 5.05f), platform);
         AddBlock(track.transform, "Track bed", new Vector3(0, 0, 0), new Vector3(3.05f, 0.045f, 4.9f), baseMaterial);
         for (int i = -4; i <= 4; i++)
             AddBlock(track.transform, "Sleeper", new Vector3(0, 0.035f, i * 0.51f),
@@ -94,16 +129,19 @@ public static class InspectionDemoBuild
         foreach (float x in new[] { -0.718f, 0.718f })
             AddBlock(track.transform, "Rail", new Vector3(x, 0.068f, 0),
                 new Vector3(0.085f, 0.04f, 4.7f), rail);
+        foreach (float x in new[] { -1.72f, 1.72f })
+            AddBlock(track.transform, "Safety stripe", new Vector3(x, -0.031f, 0),
+                new Vector3(0.05f, 0.006f, 4.72f), safetyStripe);
         return track;
     }
 
-    static Material CreateMaterial(string name, Color color)
+    static Material CreateMaterial(string name, Color color, float smoothness = 0.28f)
     {
         string path = "Assets/_Project/Materials/" + name.Replace(' ', '_') + ".mat";
         var material = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (material != null) return material;
         material = new Material(Shader.Find("Standard")) { color = color };
-        material.SetFloat("_Glossiness", 0.28f);
+        material.SetFloat("_Glossiness", smoothness);
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         AssetDatabase.CreateAsset(material, path);
         return material;

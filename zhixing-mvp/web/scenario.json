@@ -1,0 +1,21 @@
+{
+  "scenario": {
+    "id": "depot_predeparture",
+    "title": "出库前四箱复核",
+    "bindings": [
+      {"position": "1L", "case_id": "normal_01", "script": "从 1L 开始，正常样本按计划继续监测。"},
+      {"position": "1R", "case_id": "warning_01", "script": "1R 有外圈异常迹象，安排 48 小时内专项检查。"},
+      {"position": "2L", "case_id": "uncertain_01", "script": "2L 证据不足，选 7 天内复测并核对传感器。"},
+      {"position": "2R", "case_id": "outer_01", "script": "2R 外圈预警严重，立即扣修并人工复核。"}
+    ],
+    "evidence": [
+      {"case_id": "normal_01", "source": "CWRU 97.mat，驱动端 12 kHz"},
+      {"case_id": "warning_01", "source": "CWRU 132.mat 第 5 号窗口，加 8 dB 高斯白噪声（seed=0）"},
+      {"case_id": "uncertain_01", "source": "CWRU 132.mat 第 30 号窗口，加 4 dB 高斯白噪声（seed=10）"},
+      {"case_id": "outer_01", "source": "CWRU 132.mat，驱动端 12 kHz"},
+      {"case_id": "ball_01", "source": "CWRU 121.mat，驱动端 12 kHz"},
+      {"case_id": "inner_01", "source": "CWRU 106.mat，驱动端 12 kHz"}
+    ],
+    "debrief": "结算时揭示 2L 真值是外圈。低置信度预测为内圈，先复测可以避免将不确定结果直接用于扣修。"
+  }
+}

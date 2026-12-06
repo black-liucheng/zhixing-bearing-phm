@@ -23,13 +23,19 @@
 
 ### 巡检演示
 
-打开 `Assets/_Project/Scenes/InspectionDemo.unity` 并按 Play。点击「开始任务」，选中 `2R`，再依次点「运行诊断」「立即扣修」「立即」「提交处置并查看工单」。诊断页可切换三张振动特征图，并打开轴承近景查看故障部位。其余三个轴箱也可独立查看诊断。
+打开 `Assets/_Project/Scenes/InspectionDemo.unity` 并按 Play。按场次顺序完成 `1L → 1R → 2L → 2R`。每个轴箱需运行诊断、选动作和时限，进度达到 4/4 后统一提交。点击结算表任一行可切换三张证据图并查看来源与真值。点击「重新开始」后恢复 0/4。
 
-同一轴箱有多个离线案例时，可在运行诊断前切换，例如 1R 的警告案例和 2L 的关注案例。默认使用案例文件中该位置的首条记录。
+主线由 `StreamingAssets/scenario.json` 的 `scenario.bindings` 指定。某轴箱有备用案例时，可在巡检中切换该箱的案例。网页版读取 `zhixing-mvp/web/scenario.json`，两份场次文件同步更新，以保持四箱顺序和讲稿一致。
+
+当前四箱评分沿用 `score.json` 的权重和评级。诊断项按四箱证据齐全计分，预警处置按与参考等级的距离计分，工单按部位、动作、时限计分，结算可查看每箱的扣分原因。
+
+巡检中点击轴箱本体或「拆解轴承」，可点选外圈、内圈和滚动体。读取 1D-CNN 初检后，点「目视检查」可放大该零件并解锁模拟拆检线索。玩家可结合振动图和已检查的零件记录疑点，也可选「暂无异常」或「证据不足，待复核」。结算逐箱并排显示人工判断、1D-CNN 预测和样本真值。
+
+模拟拆检线索由 `StreamingAssets/inspection_clues.json` 按案例和部件配置。浅擦痕、模拟剥落和点蚀由 [Blender 生成脚本](../工创赛方针/build_inspection_wear.py) 导出，装配模型仍沿用 v2。2L 的初检指向内圈，目视检查外圈只看到可疑浅痕，适合演示证据不足时如何选择复测。
 
 「智行 → 巡检演示 → 打包 Windows 64 位」会把程序及数据打包到仓库根目录的 `Build/BearingPHM/`。分发时压缩整个目录。案例、图片和评分配置分别来自 `StreamingAssets/cases.json`、`img/` 和 `score.json`，工单日期是离线样例日期。若涂李康更新 `unity方案/score.json`，将同一份配置同步到 `StreamingAssets/score.json` 再打包。
 
-模型来自项目现有的 [Blender 源文件](../工创赛方针/轴箱轴承模型_v1.blend)。使用 Blender 打开源文件，以后台模式执行 [导出脚本](../工创赛方针/export_tuanjie_model.py)，生成 `Assets/_Project/Models/InspectionBogie.fbx`。FBX 由团结引擎直接导入。模型结构参考 [SKF《铁路技术手册》](https://cdn.skfmediahub.skf.com/api/public/0901d196802753c5/pdf_preview_medium/0901d196802753c5_pdf_preview_medium.pdf#page=43) 和 [转臂定位轴箱结构示意](https://patentimages.storage.googleapis.com/6b/57/b3/eaf7310101169c/CN204674607U.pdf)，用于比赛的结构和故障部位展示。
+模型以 [Blender v1 源文件](../工创赛方针/轴箱轴承模型_v1.blend) 为输入，当前可查看 [v2 模型](../工创赛方针/轴箱轴承模型_v2.blend)。要重新生成游戏资产，使用 Blender 打开 v1 源文件，以后台模式执行 [导出脚本](../工创赛方针/export_tuanjie_model.py)，生成 `Assets/_Project/Models/InspectionBogie.fbx`。v2 包含箱体倒角、贯通轮盘孔和轻量化的轴承及悬挂零件。FBX 由团结引擎直接导入。结构参考 [SKF《铁路技术手册》](https://cdn.skfmediahub.skf.com/api/public/0901d196802753c5/pdf_preview_medium/0901d196802753c5_pdf_preview_medium.pdf#page=43) 和 [转臂定位轴箱结构示意](https://patentimages.storage.googleapis.com/6b/57/b3/eaf7310101169c/CN204674607U.pdf)，用于比赛的结构和故障部位展示。
 
 **不要把工程建在仓库外面。** 工程必须就在 `unity-client/`，否则场景和脚本对不上。
 

@@ -1,0 +1,20 @@
+{
+  "cases": [
+    {"case_id": "normal_01", "clues": []},
+    {"case_id": "warning_01", "clues": [
+      {"part": "outer", "mark": "scuff", "observation": "外圈端面有几道浅擦痕，可见范围内未发现成片剥落。"}
+    ]},
+    {"case_id": "uncertain_01", "clues": [
+      {"part": "outer", "mark": "scuff", "observation": "外圈端面有一处浅擦痕，暂未看到剥落。这个痕迹本身无法确认故障。"}
+    ]},
+    {"case_id": "outer_01", "clues": [
+      {"part": "outer", "mark": "spall", "observation": "外圈端面可见不规则剥落，局部出现裸露的金属边缘。"}
+    ]},
+    {"case_id": "inner_01", "clues": [
+      {"part": "inner", "mark": "spall", "observation": "内圈端面有一小片不规则剥落，可作为进一步核查内圈的线索。"}
+    ]},
+    {"case_id": "ball_01", "clues": [
+      {"part": "ball", "mark": "pit", "observation": "一枚滚子的外露端面可见小点蚀，可作为进一步核查滚动体的线索。"}
+    ]}
+  ]
+}

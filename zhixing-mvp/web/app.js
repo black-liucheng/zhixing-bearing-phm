@@ -5,6 +5,8 @@ const POS = ['1L', '1R', '2L', '2R'];
 
 let cases = [];
 let cur = null;
+let scenario = null;
+let requestId = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,10 +19,10 @@ async function getJSON(url, opt) {
 function renderTabs() {
   const box = $('tabs');
   box.innerHTML = '';
-  cases.forEach((id) => {
+  cases.forEach(({position, case_id: id}) => {
     const b = document.createElement('button');
     b.className = 'tab' + (cur && cur.case_id === id ? ' on' : '');
-    b.textContent = id.replace('_', ' ');
+    b.textContent = position;
     b.onclick = () => loadCase(id);
     box.appendChild(b);
   });
@@ -45,6 +47,7 @@ function render(d) {
 
   $('d-case').textContent = d.case_id;
   $('d-true').textContent = LBL[d.label_true] || d.label_true;
+  $('d-source').textContent = scenario.evidence.find(item => item.case_id === d.case_id)?.source || d.case_id;
   $('d-pred').textContent = LBL[d.label_pred] || d.label_pred;
   $('d-pred').className = 'big c-' + d.level;
   $('d-conf').textContent = (d.confidence * 100).toFixed(0) + '%';
@@ -76,30 +79,42 @@ function render(d) {
   setFigs(d);
   $('hint').textContent = '';
   $('tip').textContent = '点击轴箱查看状态';
+  renderTabs();
 }
 
 async function loadCase(id) {
+  const token = ++requestId;
+  $('reveal').open = false;
+  $('run').disabled = true;
+  $('run').textContent = '运行诊断';
   $('hint').textContent = '加载中…';
   try {
-    render(await getJSON('/api/case/' + id));
+    const data = await getJSON('/api/case/' + id);
+    if (token === requestId) render(data);
   } catch (e) {
-    $('hint').textContent = '加载失败：' + e.message;
+    if (token === requestId) $('hint').textContent = '加载失败：' + e.message;
+  } finally {
+    if (token === requestId) $('run').disabled = !cur;
   }
 }
 
 async function diagnose() {
   if (!cur) return;
+  const token = ++requestId;
   const btn = $('run');
   btn.disabled = true;
   btn.textContent = '诊断中…';
   $('hint').textContent = '模型推理中，约 1 秒';
   try {
-    render(await getJSON('/api/diagnose/' + cur.case_id, { method: 'POST' }));
+    const data = await getJSON('/api/diagnose/' + cur.case_id, { method: 'POST' });
+    if (token === requestId) render(data);
   } catch (e) {
-    $('hint').textContent = '诊断失败：' + e.message;
+    if (token === requestId) $('hint').textContent = '诊断失败：' + e.message;
   } finally {
-    btn.disabled = false;
-    btn.textContent = '运行诊断';
+    if (token === requestId) {
+      btn.disabled = false;
+      btn.textContent = '运行诊断';
+    }
   }
 }
 
@@ -107,22 +122,29 @@ function bind() {
   $('run').onclick = diagnose;
   POS.forEach((p) => {
     $('ax-' + p).onclick = () => {
-      if (cur && cur.position === p) { loadCase(cur.case_id); return; }
-      $('tip').textContent = '轴箱 ' + p + '：当前案例未接入数据（演示版只覆盖一个轴箱）';
+      const binding = cases.find(item => item.position === p);
+      if (binding) loadCase(binding.case_id);
     };
   });
   document.addEventListener('keydown', (e) => {
     const i = parseInt(e.key, 10);
-    if (i >= 1 && i <= cases.length) loadCase(cases[i - 1]);
+    if (i >= 1 && i <= cases.length) loadCase(cases[i - 1].case_id);
   });
 }
 
 (async function init() {
   bind();
   try {
-    cases = (await getJSON('/api/cases')).cases;
+    scenario = (await getJSON('/scenario.json')).scenario;
+    cases = scenario.bindings;
+    for (const binding of cases) {
+      const item = document.createElement('li');
+      item.textContent = binding.script;
+      $('scenario-script').appendChild(item);
+    }
+    $('scenario-debrief').textContent = scenario.debrief;
     renderTabs();
-    if (cases.length) await loadCase(cases[0]);
+    if (cases.length) await loadCase(cases[0].case_id);
   } catch (e) {
     $('hint').textContent = '请确认服务已启动：python server.py';
   }

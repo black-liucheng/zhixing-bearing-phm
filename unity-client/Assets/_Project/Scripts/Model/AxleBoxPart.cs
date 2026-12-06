@@ -20,6 +20,7 @@ namespace Zhixing.Model
         MaterialPropertyBlock _mpb;
         bool _resolved;
         bool _hover, _selected;
+        internal bool SuppressFaultMarkers { get; set; }
         string _level = "", _fault = "";
 
         void ResolveRefs()
@@ -59,10 +60,10 @@ namespace Zhixing.Model
         {
             _fault = label ?? "";
             ResolveRefs();
-            if (_faultOuter != null) _faultOuter.gameObject.SetActive(_fault == "outer");
-            if (_faultInner != null) _faultInner.gameObject.SetActive(_fault == "inner");
+            if (_faultOuter != null) _faultOuter.gameObject.SetActive(!SuppressFaultMarkers && _fault == "outer");
+            if (_faultInner != null) _faultInner.gameObject.SetActive(!SuppressFaultMarkers && _fault == "inner");
             if (_roller0 != null && _faultMat != null && _rollerNormal != null)
-                _roller0.sharedMaterial = _fault == "ball" ? _faultMat : _rollerNormal;
+                _roller0.sharedMaterial = !SuppressFaultMarkers && _fault == "ball" ? _faultMat : _rollerNormal;
         }
 
         public void SetHover(bool on) { _hover = on; Apply(); }

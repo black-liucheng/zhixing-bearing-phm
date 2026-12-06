@@ -82,7 +82,10 @@
     <div class="card">
       <div class="ch"><span>诊断结果</span><span class="mono" id="d-case">—</span></div>
       <div class="pred"><span id="d-pred" class="big c-normal">—</span><span class="conf"><b id="d-conf">—</b><em>置信度</em></span></div>
-      <div class="kv"><span>真实类别</span><b id="d-true">—</b></div>
+      <details id="reveal"><summary>复看真值与来源</summary>
+        <div class="kv"><span>真实类别</span><b id="d-true">—</b></div>
+        <p class="reason" id="d-source"></p>
+      </details>
       <div class="probs" id="d-probs"></div>
     </div>
 
@@ -101,7 +104,8 @@
   </section>
 </main>
 
-<footer>原型系统 · 仅辅助决策，不替代检修规程　｜　数字键 1–4 切换案例</footer>
+<footer><details><summary>四箱演示讲稿</summary><ol id="scenario-script"></ol><details><summary>结算揭示</summary><p id="scenario-debrief"></p></details></details>
+原型系统 · 仅辅助决策　｜　数字键 1–4 按巡检顺序切换案例</footer>
 <script src="/app.js"></script>
 </body>
 </html>

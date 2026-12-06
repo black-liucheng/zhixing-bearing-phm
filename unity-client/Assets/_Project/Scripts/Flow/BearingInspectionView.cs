@@ -1,0 +1,235 @@
+using System;
+using System.Linq;
+using UnityEngine;
+using Zhixing.Model;
+
+namespace Zhixing.Flow
+{
+    // Moves the imported meshes apart for inspection and restores the assembled bogie on exit.
+    internal sealed class BearingInspectionView
+    {
+        internal sealed class Part
+        {
+            public readonly string Code;
+            public readonly string Name;
+            public readonly string Description;
+            public readonly Color Color;
+            readonly Renderer[] _meshes;
+            readonly Vector3[] _positions;
+            readonly MaterialPropertyBlock[] _originals;
+
+            public Part(string code, string name, string description, Color color, Transform bearing, params string[] paths)
+            {
+                Code = code;
+                Name = name;
+                Description = description;
+                Color = color;
+                _meshes = paths.Select(path => bearing.Find(path).GetComponent<Renderer>()).ToArray();
+                _positions = _meshes.Select(mesh => mesh.transform.localPosition).ToArray();
+                _originals = _meshes.Select(mesh =>
+                {
+                    var block = new MaterialPropertyBlock();
+                    mesh.GetPropertyBlock(block);
+                    return block;
+                }).ToArray();
+            }
+
+            public Bounds Bounds
+            {
+                get
+                {
+                    var bounds = _meshes[0].bounds;
+                    foreach (var mesh in _meshes) bounds.Encapsulate(mesh.bounds);
+                    return bounds;
+                }
+            }
+
+            public void Move(Vector3 offset)
+            {
+                foreach (var mesh in _meshes)
+                {
+                    mesh.transform.position += offset;
+                    mesh.forceRenderingOff = false;
+                }
+            }
+
+            public bool Hit(Ray ray, out float distance)
+            {
+                distance = float.PositiveInfinity;
+                foreach (var mesh in _meshes)
+                    if (mesh.bounds.IntersectRay(ray, out float hit)) distance = Mathf.Min(distance, hit);
+                return !float.IsInfinity(distance);
+            }
+
+            public void Paint(MaterialPropertyBlock block, bool selected)
+            {
+                block.Clear();
+                block.SetColor("_Color", selected ? UnityEngine.Color.Lerp(Color, UnityEngine.Color.white, 0.22f) : Color);
+                block.SetFloat("_Metallic", 0.14f);
+                block.SetFloat("_Glossiness", selected ? 0.58f : 0.43f);
+                foreach (var mesh in _meshes) mesh.SetPropertyBlock(block);
+            }
+
+            public Vector3 ObservationPoint(float side)
+            {
+                // Ring observations sit on the facing end of the annulus.
+                // Roller observations reference the independently modeled first roller.
+                Bounds target = Code == "ball" ? _meshes[1].bounds : Bounds;
+                Vector3 offset = Vector3.right * (target.extents.x + 0.0018f) * side;
+                if (Code != "ball")
+                {
+                    float radius = Code == "outer" ? 0.161f : 0.098f;
+                    offset += new Vector3(0, radius * 0.70f, radius * 0.714f * side);
+                }
+                return target.center + offset;
+            }
+
+            public void SetVisible(bool visible)
+            {
+                foreach (var mesh in _meshes) mesh.forceRenderingOff = !visible;
+            }
+
+            public void Restore()
+            {
+                for (int i = 0; i < _meshes.Length; i++)
+                {
+                    _meshes[i].transform.localPosition = _positions[i];
+                    _meshes[i].SetPropertyBlock(_originals[i]);
+                }
+            }
+        }
+
+        readonly MaterialPropertyBlock _paint = new MaterialPropertyBlock();
+        readonly Renderer[] _sceneMeshes;
+        readonly GameObject _track;
+        readonly GameObject _wearAsset;
+        GameObject _wear;
+        public AxleBoxPart Box { get; private set; }
+        public Part[] Parts { get; private set; } = Array.Empty<Part>();
+        public Part Selected { get; private set; }
+        public Vector3 Center { get; private set; }
+        public float Side { get; private set; }
+        public bool Closeup { get; private set; }
+        internal bool HasVisibleMark => _wear != null && _wear.GetComponentsInChildren<Renderer>().Any(item => item.enabled);
+
+        public BearingInspectionView(Renderer[] sceneMeshes, GameObject track)
+        {
+            _sceneMeshes = sceneMeshes;
+            _track = track;
+            _wearAsset = Resources.Load<GameObject>("InspectionWear");
+        }
+
+        public void Open(AxleBoxPart box)
+        {
+            Close();
+            var bearing = box.transform.Find("Bearing");
+            Parts = new[]
+            {
+                new Part("outer", "外圈", "外圈包住滚子，目视检查端面和可见滚道。",
+                    new Color32(216, 137, 80, 255), bearing, "Outer"),
+                new Part("ball", "滚动体", "双列滚子在内外圈之间滚动，可检查外露端面。",
+                    new Color32(196, 208, 225, 255), bearing, "Roller", "Rollers/Roller_0", "Cage"),
+                new Part("inner", "内圈", "内圈套在车轴上，可检查可见的端面和挡边。",
+                    new Color32(103, 169, 231, 255), bearing, "Inner")
+            };
+            Box = box;
+            Center = Parts[0].Bounds.center;
+            Side = Mathf.Sign(box.bodyRenderer.bounds.center.x);
+            foreach (var mesh in _sceneMeshes) mesh.forceRenderingOff = true;
+            for (int i = 0; i < Parts.Length; i++)
+                Parts[i].Move(Vector3.forward * (i - 1) * 0.43f * Side);
+            if (_track != null) _track.SetActive(false);
+            SetCloseup(false);
+        }
+
+        public void Select(Part part)
+        {
+            if (part == Selected) return;
+            Selected = part;
+            HideMark();
+            SetCloseup(false);
+        }
+
+        public void SetCloseup(bool close)
+        {
+            Closeup = close && Selected != null;
+            foreach (var item in Parts)
+            {
+                item.SetVisible(!Closeup || item == Selected);
+                item.Paint(_paint, item == Selected);
+            }
+        }
+
+        public void ShowMark(string mark)
+        {
+            HideMark();
+            if (Selected == null || string.IsNullOrEmpty(mark) || _wearAsset == null) return;
+            _wear = UnityEngine.Object.Instantiate(_wearAsset);
+            _wear.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            Bounds? markBounds = null;
+            foreach (var renderer in _wear.GetComponentsInChildren<Renderer>())
+            {
+                var ancestor = renderer.transform;
+                while (ancestor.parent != null && ancestor.parent != _wear.transform &&
+                       ancestor.name != "scuff" && ancestor.name != "spall" && ancestor.name != "pit")
+                    ancestor = ancestor.parent;
+                renderer.enabled = ancestor.name == mark;
+                if (!renderer.enabled) continue;
+                var bounds = markBounds ?? renderer.bounds;
+                bounds.Encapsulate(renderer.bounds);
+                markBounds = bounds;
+            }
+            if (!markBounds.HasValue)
+            {
+                HideMark();
+                return;
+            }
+            // FBX axis conversion can rotate the authored plate. Resolve its
+            // normal from the thin axis in the imported prefab before placement.
+            Vector3 extent = markBounds.Value.size;
+            Vector3 normal = extent.x <= extent.y && extent.x <= extent.z ? Vector3.right :
+                             extent.y <= extent.z ? Vector3.up : Vector3.forward;
+            float size = Selected.Code == "ball" ? 0.024f : 0.044f;
+            _wear.transform.localScale = Vector3.one * size;
+            _wear.transform.SetPositionAndRotation(Selected.ObservationPoint(Side),
+                Quaternion.FromToRotation(normal, Vector3.right * Side));
+        }
+
+        void HideMark()
+        {
+            if (_wear == null) return;
+            _wear.SetActive(false);
+            UnityEngine.Object.Destroy(_wear);
+            _wear = null;
+        }
+
+        public Part Pick(Ray ray)
+        {
+            Part closest = null;
+            float distance = float.PositiveInfinity;
+            foreach (var part in Parts)
+            {
+                if (Closeup && part != Selected) continue;
+                if (part.Hit(ray, out float hit) && hit < distance)
+                {
+                    closest = part;
+                    distance = hit;
+                }
+            }
+            return closest;
+        }
+
+        public void Close()
+        {
+            if (Box == null) return;
+            HideMark();
+            foreach (var part in Parts) part.Restore();
+            foreach (var mesh in _sceneMeshes) mesh.forceRenderingOff = false;
+            if (_track != null) _track.SetActive(true);
+            Parts = Array.Empty<Part>();
+            Box = null;
+            Selected = null;
+            Closeup = false;
+        }
+    }
+}

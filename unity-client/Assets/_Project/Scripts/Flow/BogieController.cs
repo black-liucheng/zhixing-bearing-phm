@@ -21,7 +21,7 @@ namespace Zhixing.Flow
         public AxleBoxPart CurrentBox { get; private set; }
         public CaseData CurrentCase { get; private set; }
         public bool IsRunning { get; private set; }
-        internal bool KeepFirstCasePerPosition { get; set; }
+        internal IReadOnlyDictionary<string, CaseData> ScenarioCases { get; set; }
 
         /// <summary>选中变化（轴箱、案例数据）。UI 面板监听这个事件刷新。</summary>
         public event Action<AxleBoxPart, CaseData> SelectionChanged;
@@ -57,9 +57,8 @@ namespace Zhixing.Flow
                     boxByPos[b.position] = b;
             }
 
-            foreach (var c in list.cases)
+            foreach (var c in ScenarioCases == null ? (IEnumerable<CaseData>)list.cases : ScenarioCases.Values)
             {
-                if (KeepFirstCasePerPosition && _byPosition.ContainsKey(c.position)) continue;
                 _byPosition[c.position] = c;
                 if (boxByPos.TryGetValue(c.position, out var box))
                 {
@@ -73,13 +72,13 @@ namespace Zhixing.Flow
         /// <summary>默认选中 1L（正常案例，与网页版默认一致）；没有 1L 时选第一个案例。</summary>
         public void SelectDefault()
         {
-            if (_byPosition.ContainsKey("1L")) { SelectBox("1L"); return; }
+            if (ScenarioCases == null && _byPosition.ContainsKey("1L")) { SelectBox("1L"); return; }
             foreach (var kv in _byPosition) { SelectBox(kv.Key); return; }
         }
 
         public void Select(AxleBoxPart box)
         {
-            if (box == null || IsRunning) return;
+            if (box == null) return;
             if (!_byPosition.TryGetValue(box.position, out var data))
             {
                 Debug.LogWarning("[BogieController] 该轴箱没有对应案例：" + box.position);
@@ -112,7 +111,7 @@ namespace Zhixing.Flow
 
         internal void SelectCase(CaseData data)
         {
-            if (IsRunning || CurrentBox == null || data == null || data.position != CurrentBox.position) return;
+            if (CurrentBox == null || data == null || data.position != CurrentBox.position) return;
             _byPosition[data.position] = data;
             CurrentBox.SetLevel(data.level);
             CurrentBox.HighlightFault(data.label_pred);
@@ -129,12 +128,11 @@ namespace Zhixing.Flow
                 Debug.LogWarning("[BogieController] 请先选中一个轴箱再诊断");
                 return;
             }
-            StartCoroutine(DoDiagnosis());
+            StartCoroutine(DoDiagnosis(CurrentCase));
         }
 
-        IEnumerator DoDiagnosis()
+        IEnumerator DoDiagnosis(CaseData diagnosed)
         {
-            var diagnosed = CurrentCase;
             IsRunning = true;
             Debug.Log("[BogieController] 运行诊断…（" + diagnoseDelay + " 秒模拟，结果来自本地 cases.json，不联网）");
             yield return new WaitForSeconds(diagnoseDelay);
