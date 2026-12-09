@@ -14,6 +14,13 @@ namespace Zhixing.Flow
             public readonly string Name;
             public readonly string Description;
             public readonly Color Color;
+            public string Mark { get; set; }
+            public int MarkCount { get; set; }
+            public GameObject Wear { get; set; }
+            public string MarkLabel => Mark == "scuff" ? (MarkCount == 1 ? "一道浅擦痕" : "多道浅擦痕") :
+                Mark == "spall" ? "剥落" : "点蚀";
+            public Color MarkColor => Mark == "scuff" ? new Color32(255, 197, 92, 255) :
+                new Color32(255, 105, 92, 255);
             readonly Renderer[] _meshes;
             readonly Vector3[] _positions;
             readonly MaterialPropertyBlock[] _originals;
@@ -64,7 +71,9 @@ namespace Zhixing.Flow
             public void Paint(MaterialPropertyBlock block, bool selected)
             {
                 block.Clear();
-                block.SetColor("_Color", selected ? UnityEngine.Color.Lerp(Color, UnityEngine.Color.white, 0.22f) : Color);
+                var surface = string.IsNullOrEmpty(Mark) ? Color : UnityEngine.Color.Lerp(Color, MarkColor, 0.46f);
+                if (selected) surface = UnityEngine.Color.Lerp(surface, UnityEngine.Color.white, 0.15f);
+                block.SetColor("_Color", surface);
                 block.SetFloat("_Metallic", 0.14f);
                 block.SetFloat("_Glossiness", selected ? 0.58f : 0.43f);
                 foreach (var mesh in _meshes) mesh.SetPropertyBlock(block);
@@ -87,6 +96,7 @@ namespace Zhixing.Flow
             public void SetVisible(bool visible)
             {
                 foreach (var mesh in _meshes) mesh.forceRenderingOff = !visible;
+                if (Wear != null) Wear.SetActive(visible);
             }
 
             public void Restore()
@@ -103,14 +113,13 @@ namespace Zhixing.Flow
         readonly Renderer[] _sceneMeshes;
         readonly GameObject _track;
         readonly GameObject _wearAsset;
-        GameObject _wear;
         public AxleBoxPart Box { get; private set; }
         public Part[] Parts { get; private set; } = Array.Empty<Part>();
         public Part Selected { get; private set; }
         public Vector3 Center { get; private set; }
         public float Side { get; private set; }
         public bool Closeup { get; private set; }
-        internal bool HasVisibleMark => _wear != null && _wear.GetComponentsInChildren<Renderer>().Any(item => item.enabled);
+        internal bool HasVisibleMark => Parts.Any(part => part.Wear != null && part.Wear.activeSelf);
 
         public BearingInspectionView(Renderer[] sceneMeshes, GameObject track)
         {
@@ -146,7 +155,6 @@ namespace Zhixing.Flow
         {
             if (part == Selected) return;
             Selected = part;
-            HideMark();
             SetCloseup(false);
         }
 
@@ -160,47 +168,68 @@ namespace Zhixing.Flow
             }
         }
 
-        public void ShowMark(string mark)
+        public void ShowMark(Part part, InspectionSession.Clue clue)
         {
-            HideMark();
-            if (Selected == null || string.IsNullOrEmpty(mark) || _wearAsset == null) return;
-            _wear = UnityEngine.Object.Instantiate(_wearAsset);
-            _wear.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            string mark = clue?.mark;
+            int markCount = clue?.mark_count ?? 0;
+            if (part.Mark == mark && part.MarkCount == markCount) return;
+            RemoveWear(part);
+            part.Mark = mark;
+            part.MarkCount = markCount;
+            part.Paint(_paint, part == Selected);
+            if (string.IsNullOrEmpty(mark) || _wearAsset == null) return;
+            var wear = UnityEngine.Object.Instantiate(_wearAsset);
+            part.Wear = wear;
+            wear.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            wear.transform.localScale = Vector3.one;
             Bounds? markBounds = null;
-            foreach (var renderer in _wear.GetComponentsInChildren<Renderer>())
+            int shown = 0;
+            foreach (var renderer in wear.GetComponentsInChildren<Renderer>())
             {
                 var ancestor = renderer.transform;
-                while (ancestor.parent != null && ancestor.parent != _wear.transform &&
+                while (ancestor.parent != null && ancestor.parent != wear.transform &&
                        ancestor.name != "scuff" && ancestor.name != "spall" && ancestor.name != "pit")
                     ancestor = ancestor.parent;
-                renderer.enabled = ancestor.name == mark;
+                renderer.enabled = ancestor.name == mark && (markCount <= 0 || shown < markCount);
                 if (!renderer.enabled) continue;
+                shown++;
                 var bounds = markBounds ?? renderer.bounds;
                 bounds.Encapsulate(renderer.bounds);
                 markBounds = bounds;
             }
             if (!markBounds.HasValue)
             {
-                HideMark();
+                RemoveWear(part);
                 return;
             }
-            // FBX axis conversion can rotate the authored plate. Resolve its
-            // normal from the thin axis in the imported prefab before placement.
+            // Use the imported bounds to size the patch in world units.
             Vector3 extent = markBounds.Value.size;
             Vector3 normal = extent.x <= extent.y && extent.x <= extent.z ? Vector3.right :
                              extent.y <= extent.z ? Vector3.up : Vector3.forward;
-            float size = Selected.Code == "ball" ? 0.024f : 0.044f;
-            _wear.transform.localScale = Vector3.one * size;
-            _wear.transform.SetPositionAndRotation(Selected.ObservationPoint(Side),
-                Quaternion.FromToRotation(normal, Vector3.right * Side));
+            Vector3 longAxis = extent.x >= extent.y && extent.x >= extent.z ? Vector3.right :
+                               extent.y >= extent.z ? Vector3.up : Vector3.forward;
+            float width = part.Code == "ball" ? 0.022f : mark == "scuff" ? 0.050f : 0.060f;
+            float size = width / Vector3.Dot(extent, longAxis);
+            wear.transform.localScale = Vector3.one * size;
+            Vector3 outward = Vector3.right * Side;
+            var rotation = Quaternion.FromToRotation(normal, outward);
+            if (part.Code != "ball")
+            {
+                Vector3 tangent = Vector3.Cross(outward, new Vector3(0f, 0.70f, 0.714f * Side));
+                float angle = Vector3.SignedAngle(rotation * longAxis, tangent, outward);
+                rotation = Quaternion.AngleAxis(angle, outward) * rotation;
+            }
+            var center = rotation * (markBounds.Value.center * size);
+            wear.transform.SetPositionAndRotation(part.ObservationPoint(Side) - center, rotation);
+            wear.SetActive(!Closeup || part == Selected);
         }
 
-        void HideMark()
+        static void RemoveWear(Part part)
         {
-            if (_wear == null) return;
-            _wear.SetActive(false);
-            UnityEngine.Object.Destroy(_wear);
-            _wear = null;
+            if (part.Wear == null) return;
+            part.Wear.SetActive(false);
+            UnityEngine.Object.Destroy(part.Wear);
+            part.Wear = null;
         }
 
         public Part Pick(Ray ray)
@@ -222,8 +251,11 @@ namespace Zhixing.Flow
         public void Close()
         {
             if (Box == null) return;
-            HideMark();
-            foreach (var part in Parts) part.Restore();
+            foreach (var part in Parts)
+            {
+                RemoveWear(part);
+                part.Restore();
+            }
             foreach (var mesh in _sceneMeshes) mesh.forceRenderingOff = false;
             if (_track != null) _track.SetActive(true);
             Parts = Array.Empty<Part>();

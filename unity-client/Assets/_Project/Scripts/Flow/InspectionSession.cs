@@ -84,6 +84,7 @@ namespace Zhixing.Flow
         {
             public string part;
             public string mark;
+            public int mark_count;
             public string observation;
         }
 

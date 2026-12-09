@@ -14,6 +14,7 @@ namespace Zhixing.Flow
         public Camera modelCamera;
         public Transform bogieModel;
         public GameObject track;
+        public MetroStationTraversal station;
 
         static readonly Rect View = new Rect(32, 143, 936, 591);
         static readonly Color Background = new Color32(11, 19, 27, 255);
@@ -73,12 +74,12 @@ namespace Zhixing.Flow
             {
                 _displayed = _session.Result;
                 LoadCharts();
-                if (_bearing.Selected != null)
-                    _bearing.ShowMark(_session.ObservationFor(_bearing.Selected.Code)?.mark);
+                RefreshBearingMarks();
             }
 
             _scale = Mathf.Min(Screen.width / 1600f, Screen.height / 900f);
             _origin = new Vector2((Screen.width - 1600 * _scale) / 2, (Screen.height - 900 * _scale) / 2);
+            if (station != null && !station.Inspecting) return;
             modelCamera.pixelRect = new Rect(_origin.x + View.x * _scale,
                 Screen.height - _origin.y - View.yMax * _scale, View.width * _scale, View.height * _scale);
 
@@ -95,7 +96,8 @@ namespace Zhixing.Flow
             {
                 center = _bearing.Closeup ? _bearing.Selected.Bounds.center : _bearing.Center;
                 rotation = Quaternion.LookRotation(-new Vector3(_bearing.Side, 0.27f, -0.22f));
-                modelCamera.orthographicSize = _bearing.Closeup ? 0.29f : 0.47f;
+                center -= (rotation * Vector3.up) * (_bearing.Closeup ? 0.022f : 0.083f);
+                modelCamera.orthographicSize = _bearing.Closeup ? 0.24f : 0.47f;
                 distance = 1.65f;
             }
             modelCamera.transform.SetPositionAndRotation(center + rotation * Vector3.back * distance, rotation);
@@ -145,6 +147,12 @@ namespace Zhixing.Flow
             if (_scale <= 0) return;
             var previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(_origin, Quaternion.identity, new Vector3(_scale, _scale, 1));
+            if (station != null && !station.Inspecting)
+            {
+                DrawStation();
+                GUI.matrix = previous;
+                return;
+            }
             bool modal = _largeChart;
             GUI.enabled = !modal;
             Fill(new Rect(0, 0, 1600, 143), Background);
@@ -161,10 +169,85 @@ namespace Zhixing.Flow
             GUI.matrix = previous;
         }
 
+        void DrawStation()
+        {
+            Fill(new Rect(32, 29, 393, 105), Background);
+            Fill(new Rect(32, 29, 5, 105), Accent);
+            Label(new Rect(52, 39, 350, 40), "智行站  ·  地铁列车巡检", 25, TextColor, true);
+            Label(new Rect(52, 79, 350, 35),
+                $"检修通道     已完成 {_session.CompletedCount}/4", 18, Accent);
+
+            var nearby = station.Nearby;
+            foreach (var box in _boxes.Values)
+            {
+                var anchor = box.bodyRenderer.bounds.center;
+                if (!station.CanSeeTarget(box)) continue;
+                anchor.x += Mathf.Sign(anchor.x) * 0.31f;
+                var screen = station.viewCamera.WorldToScreenPoint(anchor + Vector3.up * 0.12f);
+                var point = new Vector2((screen.x - _origin.x) / _scale,
+                    (Screen.height - _origin.y - screen.y) / _scale);
+                if (screen.z <= 0 || point.x < 30 || point.x > 1570 || point.y < 150 || point.y > 745) continue;
+                bool active = nearby == box;
+                var color = active ? Accent : TextColor;
+                Label(new Rect(point.x - 22, point.y - 16, 60, 30), box.position, 18, color, true);
+                Fill(new Rect(point.x - 31, point.y - 3, 5, 5), color);
+            }
+
+            string hint = "沿列车旁检修道靠近轴箱。另一侧可从车头前的横通道绕行。";
+            if (_session.Error != null) hint = _session.Error;
+            else if (_session.CurrentPhase == Phase.Complete)
+            {
+                if (Button(new Rect(585, 750, 430, 55), "查看四箱结算", Accent, Background))
+                    station.SetInspecting(true);
+                hint = "继续查看列车，或打开四箱结算复核。";
+            }
+            else if (_session.CanSubmit)
+            {
+                if (Button(new Rect(585, 750, 430, 55), "提交四箱并查看结算", Accent, Background))
+                {
+                    _session.Submit();
+                    station.SetInspecting(true);
+                }
+                hint = "四箱处置已保存。按 E 可复看附近轴箱，也可以提交结算。";
+            }
+            else if (nearby != null)
+            {
+                if (Button(new Rect(585, 750, 430, 55), "E    检查 " + nearby.position + " 轴箱", Accent, Background))
+                    EnterStationTarget(nearby);
+                hint = _session.ReviewFor(nearby.position)?.Done == true ? "本箱处置已记录，可重新查看。" :
+                    "核对初检报告和拆检痕迹，再选择处置。";
+            }
+            Fill(new Rect(32, 812, 1536, 60), Background);
+            Label(new Rect(53, 822, 997, 39), hint, 19, TextColor);
+            Label(new Rect(1122, 822, 420, 39), "WASD 移动   ·   右键拖动视角", 18, Muted);
+        }
+
+        internal void EnterStationTarget(AxleBoxPart box)
+        {
+            if (_session.Error != null || _session.CurrentPhase == Phase.Complete) return;
+            _session.Begin();
+            _session.Select(box.position);
+            station.SetInspecting(true);
+            OpenBearing(box);
+        }
+
+        internal void ReturnToStation()
+        {
+            if (_largeChart)
+            {
+                _largeChart = false;
+                return;
+            }
+            _bearing.Close();
+            station.SetInspecting(false);
+        }
+
         void Header()
         {
             Label(new Rect(32, 20, 1000, 50), "智行轨检  /  轴箱轴承状态巡检", 34, TextColor, true);
             Label(new Rect(34, 77, 840, 27), "转向架巡检演示     ·     CWRU 离线案例回放", 19, Muted);
+            if (station != null && Button(new Rect(785, 39, 245, 53), "Esc   返回地铁站", Tile))
+                ReturnToStation();
             var elapsed = System.TimeSpan.FromSeconds(_session.Elapsed);
             Label(new Rect(1360, 35, 200, 32), "任务用时  " + elapsed.ToString(@"mm\:ss"), 21, Accent);
             string phase = _session.CurrentPhase == Phase.Complete ? "任务结算" :
@@ -189,7 +272,7 @@ namespace Zhixing.Flow
             bool inspecting = _session.CurrentPhase == Phase.Inspection;
             if (inspecting && currentBox != null &&
                 Button(new Rect(770, 157, 179, 35), "拆解 " + currentBox.position + " 轴承", Accent, Background))
-                _bearing.Open(currentBox);
+                OpenBearing(currentBox);
 
             foreach (string position in _session.OrderedPositions)
             {
@@ -221,30 +304,39 @@ namespace Zhixing.Flow
             var activeReview = _session.Current;
             Label(new Rect(50, 157, 640, 35), "轴承分解 · " + box.position, 26, TextColor, true);
             Label(new Rect(50, 202, 700, 34),
-                $"模拟拆检  /  已检查 {activeReview.Inspected.Count}/3  /  点击零件查看局部",
+                $"模拟拆检  /  已检查 {activeReview.Inspected.Count}/3  /  点击零件或名称检查",
                 18, Muted);
-            if (Button(new Rect(785, 157, 164, 36), review ? "返回结算表" : "返回转向架", Tile))
+            string back = review ? "返回结算表" : station != null ? "返回地铁站" : "返回转向架";
+            if (Button(new Rect(785, 157, 164, 36), back, Tile))
             {
-                _bearing.Close();
+                if (!review && station != null) ReturnToStation();
+                else _bearing.Close();
                 return;
             }
 
-            if (_bearing.Closeup)
+            if (_bearing.Selected != null && Button(new Rect(785, 201, 164, 36),
+                    _bearing.Closeup ? "返回分解总览" : "放大检查", Tile))
+                _bearing.SetCloseup(!_bearing.Closeup);
+
+            foreach (var part in _bearing.Parts)
             {
-                if (Button(new Rect(785, 201, 164, 36), "返回分解总览", Tile)) _bearing.SetCloseup(false);
-            }
-            else
-            {
-                foreach (var part in _bearing.Parts)
+                if (_bearing.Closeup && part != _bearing.Selected) continue;
+                var point = Project(part.Bounds.center);
+                var marker = new Rect(point.x - 95, 507, 190, 50);
+                bool selected = _bearing.Selected == part;
+                bool hasMark = !string.IsNullOrEmpty(part.Mark);
+                string status = hasMark ? part.MarkLabel :
+                    activeReview.Inspected.Contains(part.Code) ? "未见明显损伤" : "待检查";
+                var statusColor = hasMark ? part.MarkColor : Muted;
+                if (!_bearing.Closeup)
                 {
-                    var point = Project(part.Bounds.center);
-                    var marker = new Rect(point.x - 79, point.y + 104, 158, 37);
-                    bool selected = _bearing.Selected == part;
-                    string label = activeReview.Inspected.Contains(part.Code) ? part.Name + " · 已检" : part.Name;
-                    if (Button(marker, label, selected ? part.Color : Tile, selected ? Background : TextColor))
+                    if (Button(marker, "", selected ? new Color32(42, 63, 78, 255) : Panel))
                         SelectBearingPart(part);
-                    Fill(new Rect(marker.x, marker.yMax - 3, marker.width, 3), part.Color);
+                    Fill(new Rect(marker.x, marker.y, 4, marker.height), hasMark ? statusColor : part.Color);
+                    Label(new Rect(marker.x + 12, marker.y + 1, 166, 25), part.Name, 18, TextColor, true);
+                    Label(new Rect(marker.x + 12, marker.y + 25, 166, 21), status, 15, statusColor);
                 }
+                if (hasMark) DrawDamagePointer(part);
             }
             Fill(new Rect(49, 568, 900, 149), Panel);
             var focus = _bearing.Selected;
@@ -257,9 +349,8 @@ namespace Zhixing.Flow
             {
                 if (Button(new Rect(293, 652, 235, 44), "目视检查 " + focus.Name, Accent, Background))
                 {
-                    _session.InspectPart(focus.Code);
+                    SelectBearingPart(focus);
                     _bearing.SetCloseup(true);
-                    _bearing.ShowMark(_session.ObservationFor(focus.Code)?.mark);
                 }
             }
             if (!review && activeReview.Inspected.Count > 0)
@@ -275,11 +366,42 @@ namespace Zhixing.Flow
             HandleViewportInput(Event.current);
         }
 
+        void DrawDamagePointer(BearingInspectionView.Part part)
+        {
+            var point = Project(part.ObservationPoint(_bearing.Side));
+            var color = part.MarkColor;
+            Fill(new Rect(point.x - 19, point.y - 19, 38, 3), color);
+            Fill(new Rect(point.x - 19, point.y + 16, 38, 3), color);
+            Fill(new Rect(point.x - 19, point.y - 16, 3, 32), color);
+            Fill(new Rect(point.x + 16, point.y - 16, 3, 32), color);
+
+            float labelX = Mathf.Clamp(point.x - 82, 50, 784);
+            float labelY = Mathf.Max(244, point.y - 72);
+            var label = new Rect(labelX, labelY, 164, 30);
+            Fill(new Rect(point.x - 1, label.yMax, 2, Mathf.Max(0, point.y - 19 - label.yMax)), color);
+            Fill(label, Background);
+            Fill(new Rect(label.x, label.y, 3, label.height), color);
+            Label(new Rect(label.x + 10, label.y, 148, label.height),
+                part.Name + " · " + part.MarkLabel, 17, color, true);
+        }
+
+        void OpenBearing(AxleBoxPart box)
+        {
+            _bearing.Open(box);
+            RefreshBearingMarks();
+        }
+
+        void RefreshBearingMarks()
+        {
+            foreach (var part in _bearing.Parts)
+                _bearing.ShowMark(part, _session.ObservationFor(part.Code));
+        }
+
         void SelectBearingPart(BearingInspectionView.Part part)
         {
-            if (part == _bearing.Selected) return;
             _bearing.Select(part);
-            _bearing.ShowMark(_session.ObservationFor(part.Code)?.mark);
+            _session.InspectPart(part.Code);
+            _bearing.ShowMark(part, _session.ObservationFor(part.Code));
         }
 
         static string FindingName(string code)
@@ -334,7 +456,7 @@ namespace Zhixing.Flow
                 if (hit != null)
                 {
                     _session.Select(hit.position);
-                    if (_session.Bogie.CurrentBox == hit) _bearing.Open(hit);
+                    if (_session.Bogie.CurrentBox == hit) OpenBearing(hit);
                 }
             }
             evt.Use();
@@ -467,7 +589,7 @@ namespace Zhixing.Flow
             Label(new Rect(1012, 624, 530, 34), "工单：" + order.action, 18, TextColor);
             Label(new Rect(1012, 662, 374, 39), review.Feedback, 16, Accent);
             if (_bearing.Box == null && Button(new Rect(1390, 662, 152, 39), "复看轴承分解", Tile))
-                _bearing.Open(_session.Bogie.CurrentBox);
+                OpenBearing(_session.Bogie.CurrentBox);
         }
 
         void DrawSettlement()
@@ -511,7 +633,9 @@ namespace Zhixing.Flow
                 Rect tile = new Rect(32 + i * 237, 752, 224, 71);
                 var review = _session.ReviewFor(position);
                 bool selected = _session.Bogie.CurrentBox == _boxes[position];
-                if (Button(tile, "", selected ? new Color32(30, 74, 71, 255) : Panel))
+                if (station != null && _session.CurrentPhase != Phase.Complete)
+                    Fill(tile, selected ? new Color32(30, 74, 71, 255) : Panel);
+                else if (Button(tile, "", selected ? new Color32(30, 74, 71, 255) : Panel))
                     _session.Select(position);
                 Fill(new Rect(tile.x, tile.y, 4, tile.height), LevelPalette.Of(review.Result?.level));
                 Label(new Rect(tile.x + 15, tile.y + 9, 80, 53), position, 24, TextColor, true);
@@ -527,6 +651,7 @@ namespace Zhixing.Flow
                 {
                     _bearing.Close();
                     _session.Restart();
+                    if (station != null) station.ResetTraversal();
                 }
             }
             else if (_session.CurrentPhase == Phase.Inspection)
