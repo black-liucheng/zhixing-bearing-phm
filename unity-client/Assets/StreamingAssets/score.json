@@ -1,25 +1,100 @@
 {
-  "version": "1.0",
-  "updated": "2026-11-27",
-  "note": "评分权重与评级。归属涂李康，改完发群里，Unity 重新运行即生效，不用改代码。",
+  "version": "1.1",
+  "updated": "2026-12-06",
+  "owner": "涂李康",
+  "note": "四轴箱巡检版评分权重与口径。归属涂李康，改完发群里，Unity 重新运行即生效，不用改代码。口径依据《目前每人任务.docx》涂李康第 1、2 条。",
+  "scenario_note": "一局固定 4 箱：1L 正常 / 1R 预警 / 2L 关注 / 2R 严重。场次绑定见刘晨交付的 scenario.json。",
+
   "time_limit_sec": 180,
+
   "weights": {
     "diagnosis": 40,
-    "early_warning": 30,
+    "disposition": 30,
     "workorder": 20,
     "time": 10
   },
-  "rules": {
-    "diagnosis": "选中的轴箱与可疑轴箱一致，且模型判为故障，得满分；只选对轴箱但没跑诊断，得一半",
-    "early_warning": "最终处置等级与系统预警等级一致得满分；高一级或低一级得一半；差两级不得分",
-    "workorder": "部位、动作、时限三个字段都填对得满分，每个字段 1/3",
-    "time": "3 分钟内完成满分，每超 30 秒扣 5 分，扣完为止"
+
+  "levels": ["normal", "attention", "warning", "severe"],
+  "level_name": {
+    "normal": "正常",
+    "attention": "关注",
+    "warning": "预警",
+    "severe": "严重"
   },
+
+  "actions": [
+    { "id": "continue",  "label": "继续监测", "order_text": "按计划继续监测",       "deadline": "none" },
+    { "id": "recheck",   "label": "安排复测", "order_text": "7 天内复测并核对传感器", "deadline": "7d" },
+    { "id": "plan",      "label": "专项检查", "order_text": "48 小时内专项检查",      "deadline": "48h" },
+    { "id": "immediate", "label": "立即扣修", "order_text": "立即扣修并人工复核",     "deadline": "now" }
+  ],
+
+  "expected_action": {
+    "normal": "continue",
+    "attention": "recheck",
+    "warning": "plan",
+    "severe": "immediate"
+  },
+
+  "deadline_options": [
+    { "id": "none", "label": "按计划" },
+    { "id": "7d",   "label": "7 天内" },
+    { "id": "48h",  "label": "48 小时内" },
+    { "id": "now",  "label": "立即" }
+  ],
+
+  "expected_deadline": {
+    "normal": "none",
+    "attention": "7d",
+    "warning": "48h",
+    "severe": "now"
+  },
+
+  "responsibility": {
+    "normal": "班组日常点检",
+    "attention": "检修班（复测）",
+    "warning": "检修班（专项检查）",
+    "severe": "车辆段扣修组"
+  },
+
+  "scoring": {
+    "diagnosis": {
+      "credit": 1.0,
+      "note": "完成诊断且结果绑到本箱即得分；模型误判不计入玩家得分"
+    },
+    "disposition": {
+      "match": 1.0,
+      "note": "动作与参考动作一致得分，不一致 0 分，没有部分分"
+    },
+    "workorder": {
+      "both_match": 1.0,
+      "note": "轴箱与时限两项都对才给分，错任一项该箱 0 分（依据验收用例 B 的 87.5 反推）"
+    },
+    "time": [
+      { "max_sec": 180,  "credit": 1.0, "label": "180 秒内" },
+      { "max_sec": 210,  "credit": 0.5, "label": "181-210 秒" },
+      { "max_sec": null, "credit": 0.0, "label": "超过 210 秒" }
+    ]
+  },
+
+  "rules": {
+    "diagnosis": "每箱 10 分。完成诊断且诊断结果正确绑定到本箱得满分。2L 案例本身是模型误判（判内圈 58.01%，真值外圈），误判不计入玩家得分，放在结算复盘里解释。",
+    "disposition": "每箱 7.5 分。按是否选择参考动作计分，参考动作由该箱预警等级决定，不由真值决定。2L 等级为关注，选复测即得本箱满分。",
+    "workorder": "每箱 5 分。核对轴箱和时限两项，两项都对才给分。正常箱对应继续监测记录。",
+    "time": "180 秒内 10 分，181-210 秒 5 分，超过 210 秒 0 分。"
+  },
+
   "grades": [
     { "min": 90, "grade": "S" },
     { "min": 75, "grade": "A" },
     { "min": 60, "grade": "B" },
-    { "min": 0, "grade": "C" }
+    { "min": 0,  "grade": "C" }
   ],
-  "workorder_fields": ["position", "action", "deadline"]
+
+  "grades_note": "评级沿用 v1.0，尚未在队伍文档中确认，落地前需确认。",
+
+  "workorder_record_fields": [
+    "batch_id", "position", "evidence", "action", "deadline", "owner", "suggestion"
+  ],
+  "workorder_scored_fields": ["position", "deadline"]
 }

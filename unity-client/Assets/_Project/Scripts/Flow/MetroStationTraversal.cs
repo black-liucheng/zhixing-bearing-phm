@@ -95,6 +95,11 @@ namespace Zhixing.Flow
                 if (Input.GetKeyDown(KeyCode.Escape)) dashboard.ReturnToStation();
                 return;
             }
+            if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return))
+            {
+                if (dashboard.BeginStationBriefing()) return;
+            }
+            if (!dashboard.StationControlsReady) return;
             if (Input.GetKeyDown(KeyCode.E) && Nearby is AxleBoxPart box)
             {
                 dashboard.EnterStationTarget(box);

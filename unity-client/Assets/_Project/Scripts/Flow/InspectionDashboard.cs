@@ -44,6 +44,7 @@ namespace Zhixing.Flow
         Vector2 _origin;
         int _chart = 2;
         bool _largeChart;
+        bool _reviewOpen;
 
         void Awake()
         {
@@ -67,6 +68,7 @@ namespace Zhixing.Flow
 
         void LateUpdate()
         {
+            if (_session.CurrentPhase != Phase.Complete) _reviewOpen = false;
             if (_bearing.Box != null &&
                 (_bearing.Box != _session.Bogie.CurrentBox || _session.CurrentPhase == Phase.Briefing))
                 _bearing.Close();
@@ -195,6 +197,12 @@ namespace Zhixing.Flow
 
             string hint = "沿列车旁检修道靠近轴箱。另一侧可从车头前的横通道绕行。";
             if (_session.Error != null) hint = _session.Error;
+            else if (_session.CurrentPhase == Phase.Briefing)
+            {
+                if (Button(new Rect(585, 750, 430, 55), "开始四箱巡检", Accent, Background))
+                    _session.Begin();
+                hint = "任务简报：诊断四箱，为每箱填写处置、工单轴箱和时限。开始后计时。";
+            }
             else if (_session.CurrentPhase == Phase.Complete)
             {
                 if (Button(new Rect(585, 750, 430, 55), "查看四箱结算", Accent, Background))
@@ -224,11 +232,19 @@ namespace Zhixing.Flow
 
         internal void EnterStationTarget(AxleBoxPart box)
         {
-            if (_session.Error != null || _session.CurrentPhase == Phase.Complete) return;
-            _session.Begin();
+            if (_session.Error != null || _session.CurrentPhase != Phase.Inspection) return;
             _session.Select(box.position);
             station.SetInspecting(true);
             OpenBearing(box);
+        }
+
+        internal bool StationControlsReady => _session.CurrentPhase != Phase.Briefing;
+
+        internal bool BeginStationBriefing()
+        {
+            if (StationControlsReady || _session.Error != null) return false;
+            _session.Begin();
+            return true;
         }
 
         internal void ReturnToStation()
@@ -486,7 +502,9 @@ namespace Zhixing.Flow
             }
             if (_session.CurrentPhase == Phase.Complete)
             {
-                DrawEvidenceReview();
+                if (_reviewOpen) DrawEvidenceReview();
+                else Label(new Rect(1012, 170, 528, 80), "点击结算表的一行，复看该箱工单、诊断证据和样本真值。",
+                    22, Muted, false, true);
                 return;
             }
             if (_session.Result != null)
@@ -520,18 +538,18 @@ namespace Zhixing.Flow
                 var data = choices[i];
                 bool active = data == selected;
                 if (Button(new Rect(1012 + (i % 2) * 269, y + (i / 2) * 39, 260, 35),
-                        data.case_id + "  ·  " + data.LevelCN, active ? Accent : Tile,
+                        data.case_id + (_session.IsMainCase(data) ? "  ·  主线" : "  ·  备用"), active ? Accent : Tile,
                         active ? Background : TextColor))
                     _session.SelectCase(data);
             }
         }
 
-        void DrawEvidence()
+        void DrawEvidence(float chartHeight)
         {
             var result = _session.Result;
             Color level = LevelPalette.Of(result.level);
             Label(new Rect(1012, 160, 320, 47), result.position + "  1D-CNN · " + result.PredCN, 26, TextColor, true);
-            Label(new Rect(1348, 167, 190, 33), result.LevelCN + "  /  " + result.confidence.ToString("P1"),
+            Label(new Rect(1348, 167, 190, 33), result.LevelCN + "  /  " + result.confidence.ToString("P2"),
                 23, level, true);
             Label(new Rect(1012, 211, 528, 34), result.reason, 18, Muted, false, true);
             for (int i = 0; i < Labels.Length; i++)
@@ -547,48 +565,57 @@ namespace Zhixing.Flow
                 if (Button(new Rect(1012 + i * 134, 294, 122, 31), ChartLabels[i], _chart == i ? Accent : Tile,
                         _chart == i ? Background : TextColor)) _chart = i;
             if (Button(new Rect(1414, 294, 128, 31), "放大查看", Tile)) _largeChart = true;
-            Chart(new Rect(1012, 332, 530, 173));
+            Chart(new Rect(1012, 332, 530, chartHeight));
 
         }
 
         void DrawDecision()
         {
-            DrawEvidence();
+            DrawEvidence(132);
             var review = _session.Current;
-            Label(new Rect(1012, 509, 530, 25), "选择工单动作", 16, Muted, true);
-            Label(new Rect(1012, 573, 530, 25), "选择处理时限", 16, Muted, true);
+            Label(new Rect(1012, 468, 530, 24), "处置动作", 16, Muted, true);
+            Label(new Rect(1012, 522, 530, 24), "工单时限", 16, Muted, true);
+            Label(new Rect(1012, 576, 530, 24), "工单轴箱", 16, Muted, true);
             for (int i = 0; i < InspectionSession.Actions.Length; i++)
             {
                 float x = 1012 + i * 134;
                 bool action = i == review.Action, deadline = i == review.Deadline;
-                if (Button(new Rect(x, 538, 128, 31), InspectionSession.Actions[i],
+                if (Button(new Rect(x, 491, 128, 29), InspectionSession.Actions[i],
                         action ? Accent : Tile, action ? Background : TextColor)) _session.ChooseAction(i);
-                if (Button(new Rect(x, 602, 128, 31), InspectionSession.Deadlines[i],
+                if (Button(new Rect(x, 545, 128, 29), InspectionSession.Deadlines[i],
                         deadline ? Accent : Tile, deadline ? Background : TextColor)) _session.ChooseDeadline(i);
+                string position = InspectionSession.Positions[i];
+                bool orderBox = review.OrderPosition == position;
+                if (Button(new Rect(x, 599, 128, 29), position, orderBox ? Accent : Tile,
+                        orderBox ? Background : TextColor)) _session.ChooseOrderPosition(position);
             }
 
-            Label(new Rect(1012, 639, 530, 38),
-                review.Done ? "本箱处置已保留，可继续巡检其他轴箱" : "请选择动作和时限",
-                18, review.Done ? Accent : Muted, true);
-            DrawCaseChoices(review.Result, 680, false);
+            Label(new Rect(1012, 635, 530, 33), !_session.IsMainCase(review.Result)
+                ? "备用案例仅供演示，主线记录会保留。"
+                : review.Done ? "本箱处置和工单已记录" : "请选择处置、时限和工单轴箱",
+                17, review.Done ? Accent : Muted, true);
+            DrawCaseChoices(review.Result, 675, false);
         }
 
         void DrawEvidenceReview()
         {
-            DrawEvidence();
+            DrawEvidence(118);
             var review = _session.Current;
             var result = review.Result;
             var order = review.Order;
             bool agrees = result.label_true == result.label_pred;
-            Label(new Rect(1012, 507, 530, 32),
+            Label(new Rect(1012, 453, 530, 27),
                 $"1D-CNN：{result.PredCN}    样本真值：{result.TrueCN}    {(agrees ? "一致" : "不一致")}",
                 19, agrees ? Accent : Fault, true);
-            Label(new Rect(1012, 542, 530, 29), $"玩家判断：{FindingName(review.Finding)}   ·   拆检 {review.Inspected.Count}/3",
-                18, TextColor);
-            Label(new Rect(1012, 575, 530, 48), "来源：" + _session.SourceFor(result), 17, Muted, false, true);
-            Label(new Rect(1012, 624, 530, 34), "工单：" + order.action, 18, TextColor);
-            Label(new Rect(1012, 662, 374, 39), review.Feedback, 16, Accent);
-            if (_bearing.Box == null && Button(new Rect(1390, 662, 152, 39), "复看轴承分解", Tile))
+            Label(new Rect(1012, 480, 530, 25), $"玩家判断  {FindingName(review.Finding)}    拆检 {review.Inspected.Count}/3",
+                17, TextColor);
+            Label(new Rect(1012, 507, 530, 42), (order.evidence.synthetic ? "加噪构造  " : "原始记录  ") +
+                order.evidence.source, 16, Muted, false, true);
+            Label(new Rect(1012, 551, 530, 28), $"批次 {order.batch_id}   工单岗位 {order.owner}", 16, TextColor);
+            Label(new Rect(1012, 581, 530, 25), $"诊断 {review.Score.diagnosis:0.#}   处置 {review.Score.disposition:0.#}   工单 {review.Score.workorder:0.#}",
+                17, Accent, true);
+            Label(new Rect(1012, 611, 530, 62), review.Feedback, 16, review.Score.Total < 22.5f ? Fault : Accent, false, true);
+            if (_bearing.Box == null && Button(new Rect(1377, 679, 165, 35), "复看轴承分解", Tile))
                 OpenBearing(_session.Bogie.CurrentBox);
         }
 
@@ -601,28 +628,35 @@ namespace Zhixing.Flow
             Label(new Rect(55, 269, 100, 31), "轴箱", 17, Muted);
             Label(new Rect(160, 269, 226, 31), "操作者选择", 17, Muted);
             Label(new Rect(400, 269, 218, 31), "参考处置", 17, Muted);
-            Label(new Rect(639, 269, 296, 31), "参考工单", 17, Muted);
+            Label(new Rect(639, 269, 296, 31), "玩家工单", 17, Muted);
             for (int i = 0; i < _session.OrderedPositions.Count; i++)
             {
                 var position = _session.OrderedPositions[i];
                 var row = _session.ReviewFor(position);
                 float y = 306 + i * 64;
-                bool selected = row == _session.Current;
+                bool selected = _reviewOpen && row == _session.Current;
                 if (Button(new Rect(52, y, 896, 59), "", selected ? new Color32(30, 74, 71, 255) : Tile))
-                    _session.Select(position);
+                    OpenReview(position);
                 Label(new Rect(63, y, 91, 59), position, 23, selected ? Accent : TextColor, true);
                 Label(new Rect(160, y, 224, 59), InspectionSession.Actions[row.Action] + " · " +
                     InspectionSession.Deadlines[row.Deadline], 17, TextColor);
-                Label(new Rect(400, y, 230, 59), InspectionSession.Actions[row.Reference] + " · " +
-                    InspectionSession.Deadlines[row.Reference], 17, TextColor);
-                string status = row.Order.status == "closed" ? "已关闭" : "待处理";
-                Label(new Rect(639, y, 300, 59), $"{row.Order.id}  /  {status}", 17, Muted);
+                Label(new Rect(400, y, 230, 59), _session.ReferenceAction(row.Result.level) + " · " +
+                    _session.ReferenceDeadline(row.Result.level), 17, TextColor);
+                Label(new Rect(639, y + 2, 300, 26), $"{row.Order.id}   ·   {row.Order.position}", 16, TextColor);
+                Label(new Rect(639, y + 28, 300, 25), $"{row.Order.owner}   ·   {row.Score.Total:0.#} 分", 15, Muted);
             }
             var p = _session.Points;
             var max = _session.MaxPoints;
-            Label(new Rect(55, 577, 885, 30), $"诊断 {p.diagnosis}/{max.diagnosis}    预警 {p.early_warning}/{max.early_warning}    工单 {p.workorder}/{max.workorder}    用时 {p.time}/{max.time}    ·    {_session.TimeFeedback}",
+            Label(new Rect(55, 577, 885, 30), $"诊断 {p.diagnosis:0.#}/{max.diagnosis}    处置 {p.disposition:0.#}/{max.disposition}    工单 {p.workorder:0.#}/{max.workorder}    用时 {p.time:0.#}/{max.time}    ·    {_session.TimeFeedback}",
                 17, TextColor);
             Label(new Rect(55, 625, 885, 83), _session.Debrief, 20, Accent, false, true);
+        }
+
+        void OpenReview(string position)
+        {
+            _bearing.Close();
+            _session.Select(position);
+            _reviewOpen = true;
         }
 
         void Footer()
@@ -636,11 +670,14 @@ namespace Zhixing.Flow
                 if (station != null && _session.CurrentPhase != Phase.Complete)
                     Fill(tile, selected ? new Color32(30, 74, 71, 255) : Panel);
                 else if (Button(tile, "", selected ? new Color32(30, 74, 71, 255) : Panel))
-                    _session.Select(position);
+                {
+                    if (_session.CurrentPhase == Phase.Complete) OpenReview(position);
+                    else _session.Select(position);
+                }
                 Fill(new Rect(tile.x, tile.y, 4, tile.height), LevelPalette.Of(review.Result?.level));
                 Label(new Rect(tile.x + 15, tile.y + 9, 80, 53), position, 24, TextColor, true);
                 Label(new Rect(tile.x + 91, tile.y + 10, 123, 51),
-                    review.Done ? "已完成" : review.Result != null ? "待选处置" : "待诊断", 18, Muted);
+                    _session.MainBoxComplete(position) ? "已完成" : review.Result != null ? "待办主线" : "待诊断", 18, Muted);
             }
             Label(new Rect(32, 842, 932, 29), "等级   正常 / 关注 / 预警 / 严重     ·     保持架仅作结构展示",
                 18, Muted);

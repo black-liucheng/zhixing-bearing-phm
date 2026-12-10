@@ -10,12 +10,12 @@
     ],
     "evidence": [
       {"case_id": "normal_01", "source": "CWRU 97.mat，驱动端 12 kHz"},
-      {"case_id": "warning_01", "source": "CWRU 132.mat 第 5 号窗口，加 8 dB 高斯白噪声（seed=0）"},
-      {"case_id": "uncertain_01", "source": "CWRU 132.mat 第 30 号窗口，加 4 dB 高斯白噪声（seed=10）"},
+      {"case_id": "warning_01", "synthetic": true, "source": "CWRU 132.mat 第 5 号窗口，加 8 dB 高斯白噪声（seed=0）"},
+      {"case_id": "uncertain_01", "synthetic": true, "source": "CWRU 132.mat 第 30 号窗口，加 4 dB 高斯白噪声（seed=10）"},
       {"case_id": "outer_01", "source": "CWRU 132.mat，驱动端 12 kHz"},
       {"case_id": "ball_01", "source": "CWRU 121.mat，驱动端 12 kHz"},
       {"case_id": "inner_01", "source": "CWRU 106.mat，驱动端 12 kHz"}
     ],
-    "debrief": "结算时揭示 2L 真值是外圈。低置信度预测为内圈，先复测可以避免将不确定结果直接用于扣修。"
+    "debrief": "1R、2L 和 2R 使用 CWRU 132.mat 的不同案例。1R 和 2L 加入了不同强度的噪声。"
   }
 }

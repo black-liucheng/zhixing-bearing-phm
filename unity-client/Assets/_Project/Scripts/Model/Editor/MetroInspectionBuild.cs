@@ -43,7 +43,7 @@ public static class MetroInspectionBuild
         var camera = new GameObject("Third-person Camera").AddComponent<Camera>();
         camera.clearFlags = CameraClearFlags.SolidColor;
         camera.backgroundColor = new Color32(34, 52, 66, 255);
-        camera.fieldOfView = 54;
+        camera.fieldOfView = 57;
         camera.nearClipPlane = 0.07f;
         camera.farClipPlane = 55f;
         var look = Quaternion.Euler(MetroStationTraversal.SpawnView.y, MetroStationTraversal.SpawnView.x, 0f);
@@ -97,6 +97,7 @@ public static class MetroInspectionBuild
         readonly Material _lamp = Paint("Neutral LED", 212, 233, 248, 0.25f, 0f, true);
         readonly Material _cyanLamp = Paint("Teal guide light", 72, 231, 212, 0.28f, 0f, true);
         readonly Material _warmLamp = Paint("Warm white LED", 255, 222, 161, 0.28f, 0f, true);
+        readonly Material _copper = Paint("Copper panel accent", 191, 116, 53, 0.44f, 0.22f);
         readonly Material _amber = Paint("Amber LED", 255, 183, 70, 0.34f, 0f, true);
         readonly Material _rust = Paint("Inspector jacket", 232, 110, 39, 0.26f);
         readonly Material _helmet = Paint("Safety helmet", 255, 204, 76, 0.56f);
@@ -160,6 +161,7 @@ public static class MetroInspectionBuild
                 "01   PLATFORM   >", _navy);
             Board(entry, "Service gate", new Vector3(-3.53f, 2.47f, -1.4f), 1.7f, 0.36f,
                 "MAINTENANCE", _navy);
+            BuildServiceBay(entry);
             for (int i = 0; i < 3; i++)
             {
                 float z = 1.84f + 4.83f * i;
@@ -185,6 +187,33 @@ public static class MetroInspectionBuild
                 floorLabel.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 Caption(floorLabel, "Crossover direction", side > 0 ? "<  SERVICE" : "SERVICE  >",
                     Vector3.zero, 0.251f);
+            }
+        }
+
+        void BuildServiceBay(Transform entry)
+        {
+            foreach (int side in new[] { -1, 1 })
+            {
+                var bay = Group(entry, side > 0 ? "East inspection bay" : "West inspection bay");
+                float x = side * 6.79f;
+                Block(bay, "Recessed service bay", x, 1.40f, -3.55f, 0.20f, 2.79f, 2.38f, _navy);
+                Block(bay, "Equipment access doors", x - side * 0.105f, 1.22f, -3.55f, 0.086f, 2.12f, 1.82f, _steel);
+                Block(bay, "Gasket and center seam", x - side * 0.152f, 1.20f, -3.55f,
+                    0.023f, 2.12f, 0.032f, _navy);
+                Block(bay, "Copper service handles", x - side * 0.17f, 1.07f, -3.55f,
+                    0.06f, 0.028f, 0.29f, _copper);
+                for (int i = 0; i < 4; i++)
+                    Block(bay, "Vent slot", x - side * 0.152f, 0.47f + i * 0.064f, -3.55f,
+                        0.024f, 0.028f, 1.22f, _tileDark);
+                Block(bay, "Service bay lamp", x - side * 0.21f, 2.62f, -3.55f,
+                    0.19f, 0.06f, 1.94f, _warmLamp);
+                PointLight(bay, "Service bay reflected light", new Vector3(x - side * 0.38f, 2.54f, -3.55f),
+                    new Color32(255, 203, 141, 255), 4.3f, 1.10f);
+
+                var sign = Group(bay, "Service access sign");
+                sign.localPosition = new Vector3(x - side * 0.12f, 2.50f, -3.55f);
+                sign.localRotation = Quaternion.Euler(0f, 90f * side, 0f);
+                Caption(sign, "Service access lettering", "INSPECTION BAY", Vector3.zero, 0.225f);
             }
         }
 
@@ -314,6 +343,8 @@ public static class MetroInspectionBuild
                 Block(train, "Teal line livery", side * 1.454f, 2.962f, 4.27f, 0.044f, 0.17f, 13.88f, _teal);
                 Block(train, "Sill trim", side * 1.456f, 1.39f, 4.27f, 0.042f, 0.10f, 13.88f, _navy);
                 Block(train, "Waist rail", side * 1.457f, 2.092f, 4.27f, 0.024f, 0.036f, 13.73f, _steel);
+                Block(train, "Brushed aluminum sill", side * 1.417f, 1.30f, 4.27f,
+                    0.036f, 0.065f, 13.86f, _steel);
                 foreach (float z in new[] { -0.74f, 1.70f, 2.89f, 5.18f, 6.39f, 8.72f, 10.06f })
                 {
                     Block(train, "Window gasket", side * 1.477f, 2.48f, z, 0.049f, 0.685f, 1.06f, _navy);
@@ -343,6 +374,16 @@ public static class MetroInspectionBuild
             }
             Cab(train, front, -1);
             Cab(train, rear, 1);
+            foreach (var axle in bogie.GetComponentsInChildren<AxleBoxPart>())
+            {
+                var center = axle.bodyRenderer.bounds.center;
+                float side = Mathf.Sign(center.x);
+                var lamp = new Vector3(side * 1.42f, 1.056f, center.z);
+                Block(train, "Underframe inspection lamp", lamp.x, lamp.y, lamp.z,
+                    0.12f, 0.044f, 0.33f, _lamp);
+                PointLight(train, "Soft axle illumination", lamp + new Vector3(side * 0.03f, -0.12f, 0f),
+                    new Color32(207, 237, 255, 255), 1.35f, 0.74f);
+            }
             var trailing = UnityEngine.Object.Instantiate(bogie.gameObject, train);
             trailing.name = "Trailing bogie · static display";
             trailing.transform.position += Vector3.forward * 8.45f;

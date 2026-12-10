@@ -13,26 +13,53 @@ namespace Zhixing.Flow
 
         public static readonly string[] Positions = { "1L", "1R", "2L", "2R" };
         public static readonly string[] Levels = { "normal", "attention", "warning", "severe" };
-        public static readonly string[] Actions = { "继续监测", "安排复测", "专项检查", "立即扣修" };
-        public static readonly string[] Deadlines = { "按计划", "7 天内", "48 小时内", "立即" };
+        public static readonly string[] Actions = { "继续监测", "复测", "计划修", "立即扣修" };
+        public static readonly string[] Deadlines = { "不设时限", "7 天内", "48 小时内", "立即" };
+        static readonly string[] ActionIds = { "continue", "recheck", "plan", "immediate" };
+        static readonly string[] DeadlineIds = { "none", "7d", "48h", "now" };
 
         public sealed class AxleReview
         {
             public CaseData Result { get; internal set; }
             public int Action { get; internal set; } = -1;
             public int Deadline { get; internal set; } = -1;
+            public string OrderPosition { get; internal set; }
             public string Finding { get; internal set; }
             internal readonly HashSet<string> Inspected = new HashSet<string>();
             public string Feedback { get; internal set; }
-            public bool Done => Result != null && Action >= 0 && Deadline >= 0;
-            public WorkOrder Order => Done ? Result.workorder : null;
-            public int Reference => Result == null ? -1 : Array.IndexOf(Levels, Result.level);
+            public bool HasOrderFields => Deadline >= 0 && OrderPosition != null;
+            public bool Done => Result != null && Action >= 0 && HasOrderFields;
+            public SubmittedOrder Order { get; internal set; }
+            public Weights Score { get; internal set; }
+        }
+
+        [Serializable]
+        public sealed class SubmittedOrder
+        {
+            public string id, batch_id, position, action, deadline, owner, status;
+            public OrderEvidence evidence;
+            public WorkOrderSuggestion suggestion;
+        }
+
+        [Serializable]
+        public sealed class OrderEvidence
+        {
+            public string label_pred, level, source;
+            public float confidence;
+            public bool synthetic;
+        }
+
+        [Serializable]
+        public sealed class WorkOrderSuggestion
+        {
+            public string action, deadline;
         }
 
         [Serializable]
         public sealed class Weights
         {
-            public int diagnosis, early_warning, workorder, time;
+            public float diagnosis, disposition, workorder, time;
+            public float Total => diagnosis + disposition + workorder + time;
         }
 
         [Serializable]
@@ -48,6 +75,39 @@ namespace Zhixing.Flow
             public int time_limit_sec;
             public Weights weights;
             public Grade[] grades;
+            public LevelValues expected_action, expected_deadline, responsibility;
+            public ScoringRules scoring;
+        }
+
+        [Serializable] sealed class DiagnosisRule { public float credit; }
+        [Serializable] sealed class DispositionRule { public float match; }
+        [Serializable] sealed class WorkorderRule { public float both_match; }
+        [Serializable] sealed class TimeBand { public int max_sec; public float credit; }
+
+        [Serializable]
+        sealed class ScoringRules
+        {
+            public DiagnosisRule diagnosis;
+            public DispositionRule disposition;
+            public WorkorderRule workorder;
+            public TimeBand[] time;
+        }
+
+        [Serializable]
+        sealed class LevelValues
+        {
+            public string normal, attention, warning, severe;
+            public string For(string level)
+            {
+                switch (level)
+                {
+                    case "normal": return normal;
+                    case "attention": return attention;
+                    case "warning": return warning;
+                    case "severe": return severe;
+                    default: return null;
+                }
+            }
         }
 
         [Serializable]
@@ -77,6 +137,7 @@ namespace Zhixing.Flow
         {
             public string case_id;
             public string source;
+            public bool synthetic;
         }
 
         [Serializable]
@@ -102,6 +163,7 @@ namespace Zhixing.Flow
         }
 
         readonly Dictionary<string, AxleReview> _reviews = new Dictionary<string, AxleReview>();
+        readonly Dictionary<string, AxleReview> _caseReviews = new Dictionary<string, AxleReview>();
         readonly Dictionary<string, CaseData> _defaults = new Dictionary<string, CaseData>();
         readonly List<string> _order = new List<string>();
         readonly Dictionary<string, Clue[]> _clues = new Dictionary<string, Clue[]>();
@@ -115,9 +177,7 @@ namespace Zhixing.Flow
         public string Error { get; private set; }
         public IReadOnlyList<string> OrderedPositions => _order;
         public string Title => _scenario?.title ?? "四箱巡检";
-        public string Debrief => _defaults.TryGetValue("2L", out var primary) &&
-            ReviewFor("2L")?.Result == primary ? _scenario.debrief :
-            "本局 2L 使用了备用案例。点击该行复看这一案例的证据与真值。";
+        public string Debrief => _scenario.debrief;
         public AxleReview Current => ReviewFor(Bogie.CurrentCase?.position);
         public CaseData Result => Current?.Result;
         public bool IsDiagnosing => _pending != null;
@@ -126,8 +186,8 @@ namespace Zhixing.Flow
             get
             {
                 int count = 0;
-                foreach (var review in _reviews.Values)
-                    if (review.Done) count++;
+                foreach (string position in _order)
+                    if (MainBoxComplete(position)) count++;
                 return count;
             }
         }
@@ -139,7 +199,8 @@ namespace Zhixing.Flow
         public Weights MaxPoints => _config.weights;
         public string Rating { get; private set; }
         public string TimeFeedback { get; private set; }
-        public int Total => Points.diagnosis + Points.early_warning + Points.workorder + Points.time;
+        public string BatchId { get; private set; }
+        public float Total => Points?.Total ?? 0f;
         public float Elapsed => CurrentPhase == Phase.Briefing ? 0 :
             CurrentPhase == Phase.Complete ? Duration : Time.unscaledTime - _started;
 
@@ -165,8 +226,16 @@ namespace Zhixing.Flow
             {
                 _config = Read<ScoreConfig>("score.json");
                 if (_config == null || _config.weights == null || _config.grades == null ||
-                    _config.grades.Length == 0 || _config.time_limit_sec <= 0)
+                    _config.grades.Length == 0 || _config.time_limit_sec <= 0 ||
+                    _config.scoring?.diagnosis == null || _config.scoring.disposition == null ||
+                    _config.scoring.workorder == null || _config.scoring.time == null ||
+                    _config.scoring.time.Length == 0)
                     throw new InvalidDataException("评分配置不完整");
+                foreach (string level in Levels)
+                    if (Array.IndexOf(ActionIds, _config.expected_action?.For(level)) < 0 ||
+                        Array.IndexOf(DeadlineIds, _config.expected_deadline?.For(level)) < 0 ||
+                        string.IsNullOrEmpty(_config.responsibility?.For(level)))
+                        throw new InvalidDataException("缺少等级处置、时限或岗位：" + level);
             }
             catch (Exception ex)
             {
@@ -194,7 +263,9 @@ namespace Zhixing.Flow
                     throw new InvalidDataException("案例与轴箱位置不匹配或证据不完整：" + binding.case_id);
                 _order.Add(binding.position);
                 _defaults.Add(binding.position, data);
-                _reviews.Add(binding.position, new AxleReview());
+                var review = new AxleReview();
+                _reviews.Add(binding.position, review);
+                _caseReviews.Add(data.case_id, review);
             }
             Bogie.ScenarioCases = _defaults;
         }
@@ -213,18 +284,35 @@ namespace Zhixing.Flow
             return position != null && _reviews.TryGetValue(position, out var review) ? review : null;
         }
 
-        public string SourceFor(CaseData data)
+        Evidence EvidenceFor(CaseData data) => _scenario?.evidence == null ? null :
+            Array.Find(_scenario.evidence, record => record?.case_id == data.case_id);
+
+        public string SourceFor(CaseData data) => EvidenceFor(data)?.source ?? "离线案例 " + data.case_id;
+        public bool IsMainCase(CaseData data) => data != null && _defaults.TryGetValue(data.position, out var main)
+            && main.case_id == data.case_id;
+        public bool MainBoxComplete(string position)
         {
-            if (_scenario?.evidence != null)
-                foreach (var record in _scenario.evidence)
-                    if (record?.case_id == data.case_id) return record.source;
-            return "离线案例 " + data.case_id;
+            var bound = _defaults[position];
+            var review = _caseReviews[bound.case_id];
+            return review.Done && DiagnosisMatches(review, bound);
+        }
+
+        static bool DiagnosisMatches(AxleReview review, CaseData bound) =>
+            review.Result?.case_id == bound.case_id && review.Result.position == bound.position;
+        public string ReferenceAction(string level) => Display(ActionIds, Actions, _config.expected_action.For(level));
+        public string ReferenceDeadline(string level) => Display(DeadlineIds, Deadlines, _config.expected_deadline.For(level));
+
+        static string Display(string[] ids, string[] labels, string id)
+        {
+            int index = Array.IndexOf(ids, id);
+            return index < 0 ? "未填写" : labels[index];
         }
 
         public void Begin()
         {
             if (Error != null || CurrentPhase != Phase.Briefing) return;
             _started = Time.unscaledTime;
+            BatchId = Guid.NewGuid().ToString("N").Substring(0, 8).ToUpperInvariant();
             CurrentPhase = Phase.Inspection;
             Bogie.SelectBox(_order[0]);
         }
@@ -250,7 +338,9 @@ namespace Zhixing.Flow
             if (CurrentPhase != Phase.Inspection || !IsUsable(data) || data == Bogie.CurrentCase ||
                 data.position != Bogie.CurrentCase?.position || data.position == _pending?.position)
                 return;
-            _reviews[data.position] = new AxleReview();
+            if (!_caseReviews.TryGetValue(data.case_id, out var review))
+                _caseReviews.Add(data.case_id, review = new AxleReview());
+            _reviews[data.position] = review;
             Bogie.SelectCase(data);
         }
 
@@ -273,6 +363,13 @@ namespace Zhixing.Flow
             var review = Current;
             if (CurrentPhase == Phase.Inspection && review?.Result != null && choice >= 0 && choice < Deadlines.Length)
                 review.Deadline = choice;
+        }
+
+        public void ChooseOrderPosition(string position)
+        {
+            var review = Current;
+            if (CurrentPhase == Phase.Inspection && review?.Result != null && Array.IndexOf(Positions, position) >= 0)
+                review.OrderPosition = position;
         }
 
         public void RecordFinding(string label)
@@ -318,43 +415,66 @@ namespace Zhixing.Flow
             Duration = Elapsed;
             ScoreRound();
             CurrentPhase = Phase.Complete;
-            Bogie.SelectBox("2L");
+            Bogie.ApplyCases();
+            Bogie.SelectBox(_order[0]);
         }
 
         void ScoreRound()
         {
-            // 现有 score.json 的权重与评级。四箱提交时，诊断项按证据是否齐全计分。
-            float warningCredit = 0;
-            int matchedFields = 0;
+            var weights = _config.weights;
+            Points = new Weights();
             foreach (string position in _order)
             {
-                var review = _reviews[position];
-                int expected = review.Reference;
-                int distance = Math.Abs(expected - review.Action);
-                warningCredit += distance == 0 ? 1 : distance == 1 ? 0.5f : 0;
-                bool positionMatches = review.Order.position == position;
-                if (positionMatches) matchedFields++;
-                if (review.Action == expected) matchedFields++;
-                if (review.Deadline == expected) matchedFields++;
+                var bound = _defaults[position];
+                var review = _caseReviews[bound.case_id];
+                _reviews[position] = review;
+                string expectedAction = _config.expected_action.For(bound.level);
+                string expectedDeadline = _config.expected_deadline.For(bound.level);
+                string action = review.Action >= 0 ? ActionIds[review.Action] : null;
+                string deadline = review.Deadline >= 0 ? DeadlineIds[review.Deadline] : null;
+                if (review.HasOrderFields)
+                    review.Order = CreateOrder(review, bound, action, deadline, expectedAction, expectedDeadline);
+
+                bool diagnosed = DiagnosisMatches(review, bound);
+                bool actionMatches = action == expectedAction;
+                bool positionMatches = review.Order?.position == position;
+                bool deadlineMatches = review.Order?.deadline == expectedDeadline;
+                var score = new Weights
+                {
+                    diagnosis = diagnosed ? weights.diagnosis * _config.scoring.diagnosis.credit / _order.Count : 0f,
+                    disposition = actionMatches ? weights.disposition * _config.scoring.disposition.match / _order.Count : 0f,
+                    workorder = positionMatches && deadlineMatches ?
+                        weights.workorder * _config.scoring.workorder.both_match / _order.Count : 0f
+                };
+                review.Score = score;
+                Points.diagnosis += score.diagnosis;
+                Points.disposition += score.disposition;
+                Points.workorder += score.workorder;
 
                 var notes = new List<string>();
-                if (!positionMatches) notes.Add("工单部位与轴箱不一致");
-                if (distance > 0)
-                    notes.Add((review.Action > expected ? "处置偏重" : "处置偏轻") + "，参考为" + Actions[expected]);
-                if (review.Deadline != expected) notes.Add("时限应为" + Deadlines[expected]);
-                review.Feedback = notes.Count == 0 ? "处置和时限符合参考" : string.Join("；", notes);
+                if (!diagnosed)
+                    notes.Add($"诊断 −{weights.diagnosis / _order.Count:0.#}  该箱诊断结果缺失或案例不符");
+                if (!actionMatches)
+                    notes.Add($"处置 −{weights.disposition / _order.Count:0.#}  选了{Display(ActionIds, Actions, action)}，参考{ReferenceAction(bound.level)}");
+                if (!positionMatches || !deadlineMatches)
+                {
+                    var positionNote = positionMatches ? "" : $"部位填了{review.OrderPosition ?? "未填写"}，应为{position}";
+                    var deadlineNote = deadlineMatches ? "" : $"时限选了{Display(DeadlineIds, Deadlines, deadline)}，参考{ReferenceDeadline(bound.level)}";
+                    string separator = !positionMatches && !deadlineMatches ? " · " : "";
+                    notes.Add($"工单 −{weights.workorder / _order.Count:0.#}  {positionNote}{separator}{deadlineNote}");
+                }
+                review.Feedback = notes.Count == 0 ? "本箱各项满分" : string.Join("\n", notes);
             }
-            var weights = _config.weights;
-            int overtime = Mathf.CeilToInt(Mathf.Max(0, Duration - _config.time_limit_sec) / 30f);
-            int timeDeduction = Mathf.Min(weights.time, 5 * overtime);
-            Points = new Weights
+            int seconds = Mathf.FloorToInt(Duration);
+            foreach (var band in _config.scoring.time)
             {
-                diagnosis = weights.diagnosis,
-                early_warning = Mathf.RoundToInt(weights.early_warning * warningCredit / _order.Count),
-                workorder = Mathf.RoundToInt(weights.workorder * matchedFields / (3f * _order.Count)),
-                time = weights.time - timeDeduction
-            };
-            TimeFeedback = timeDeduction == 0 ? "用时未扣分" : $"用时超出 {_config.time_limit_sec} 秒，扣 {timeDeduction} 分";
+                if (band.max_sec > 0 && seconds > band.max_sec) continue;
+                Points.time = weights.time * band.credit;
+                break;
+            }
+            float timeDeduction = weights.time - Points.time;
+            TimeFeedback = timeDeduction == 0 ? $"{seconds} 秒内完成" :
+                $"用时 {seconds} 秒，扣 {timeDeduction:0.#} 分";
             Rating = "—";
             int best = int.MinValue;
             foreach (var grade in _config.grades)
@@ -365,15 +485,45 @@ namespace Zhixing.Flow
             }
         }
 
+        SubmittedOrder CreateOrder(AxleReview review, CaseData bound, string action, string deadline,
+            string expectedAction, string expectedDeadline)
+        {
+            var result = review.Result;
+            return new SubmittedOrder
+            {
+                id = "WO-" + BatchId + "-" + bound.position,
+                batch_id = BatchId,
+                position = review.OrderPosition,
+                action = action,
+                deadline = deadline,
+                owner = _config.responsibility.For(bound.level),
+                status = bound.level == "normal" && action == "continue" ? "closed" : "open",
+                evidence = result == null ? null : new OrderEvidence
+                {
+                    label_pred = result.label_pred,
+                    confidence = result.confidence,
+                    level = result.level,
+                    source = SourceFor(result),
+                    synthetic = EvidenceFor(result)?.synthetic == true
+                },
+                suggestion = new WorkOrderSuggestion { action = expectedAction, deadline = expectedDeadline }
+            };
+        }
+
         public void Restart()
         {
             if (CurrentPhase != Phase.Complete) return;
+            _caseReviews.Clear();
             foreach (string position in _order)
-                _reviews[position] = new AxleReview();
+            {
+                var review = new AxleReview();
+                _reviews[position] = review;
+                _caseReviews.Add(_defaults[position].case_id, review);
+            }
             _pending = null;
             Duration = _started = 0;
             Points = null;
-            Rating = TimeFeedback = null;
+            Rating = TimeFeedback = BatchId = null;
             CurrentPhase = Phase.Briefing;
             Bogie.ApplyCases();
             Bogie.SelectBox(_order[0]);
