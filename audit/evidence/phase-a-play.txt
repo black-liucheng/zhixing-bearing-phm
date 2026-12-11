@@ -1,0 +1,27 @@
+Opening scene 'Assets/_Project/Scenes/Main.unity'
+[CaseLoader] 载入 6 个案例
+[StationCheck] PASS single inspection camera
+[StationCheck] PASS four interaction targets
+[StationCheck] PASS walk and bogie collision
+[StationCheck] PASS pause
+[StationCheck] PASS resume
+[StationCheck] PASS 1L centre ray
+[StationCheck] PASS 1L terminal and case binding, view=Terminal, aim=1L
+[StationCheck] PASS 1L replay result
+[StationCheck] PASS 1L terminal closed
+[StationCheck] PASS 2L centre ray
+[StationCheck] PASS 2L terminal and case binding, view=Terminal, aim=2L
+[StationCheck] PASS 2L replay result
+[StationCheck] PASS 2L terminal closed
+[StationCheck] PASS 2R centre ray
+[StationCheck] PASS 2R terminal and case binding, view=Terminal, aim=2R
+[StationCheck] PASS 2R replay result
+[StationCheck] PASS 2R terminal closed
+[StationCheck] PASS 1R centre ray
+[StationCheck] PASS 1R terminal and case binding, view=Terminal, aim=1R
+[StationCheck] PASS 1R replay result
+[StationCheck] PASS 1R terminal closed
+[StationCheck] Game camera 837 renders / 5.11s = 163.6 FPS; graphics=NVIDIA GeForce RTX 5060 Laptop GPU; size=1707x575
+[StationCheck] PASS restore overview
+[StationCheck] PASS re-enter at spawn without duplicate rig
+[StationCheck] PASS Console errors=0

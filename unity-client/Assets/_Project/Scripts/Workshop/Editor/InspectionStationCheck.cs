@@ -1,0 +1,168 @@
+using System;
+using System.Collections;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Zhixing.Flow;
+using Zhixing.Model;
+using Zhixing.Workshop;
+using Object = UnityEngine.Object;
+
+// -batchmode -executeMethod InspectionStationCheck.Run. SessionState survives domain reload.
+[InitializeOnLoad]
+public static class InspectionStationCheck
+{
+    const string Pending = "Zhixing.InspectionStationCheck.Pending";
+    static int errors;
+
+    static InspectionStationCheck()
+    {
+        EditorApplication.playModeStateChanged += OnPlayState;
+        Application.logMessageReceived += (message, trace, kind) =>
+        {
+            if (SessionState.GetBool(Pending, false) &&
+                (kind == LogType.Error || kind == LogType.Exception || kind == LogType.Assert)) errors++;
+        };
+    }
+
+    public static void Run()
+    {
+        EditorSceneManager.OpenScene("Assets/_Project/Scenes/Main.unity");
+        SessionState.SetBool(Pending, true);
+        if (!Application.isBatchMode) EditorApplication.ExecuteMenuItem("Window/General/Game");
+        EditorApplication.EnterPlaymode();
+    }
+
+    static void OnPlayState(PlayModeStateChange state)
+    {
+        if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Pending, false)) return;
+        var station = Object.FindObjectOfType<InspectionStation>();
+        if (station == null) { Finish("missing station"); return; }
+        station.StartCoroutine(Guard(Visit(station)));
+    }
+
+    static IEnumerator Guard(IEnumerator checks)
+    {
+        while (true)
+        {
+            bool next;
+            try { next = checks.MoveNext(); }
+            catch (Exception e) { Finish(e.ToString()); yield break; }
+            if (!next) break;
+            yield return checks.Current;
+        }
+        Finish(errors == 0 ? null : "Console errors: " + errors);
+    }
+
+    static void Finish(string failure)
+    {
+        SessionState.SetBool(Pending, false);
+        if (failure != null) Debug.LogError("[StationCheck] FAIL " + failure);
+        else Debug.Log("[StationCheck] PASS Console errors=0");
+        EditorApplication.Exit(failure == null ? 0 : 1);
+    }
+
+    static void Check(bool ok, string message)
+    {
+        if (!ok) throw new InvalidOperationException(message);
+        Debug.Log("[StationCheck] PASS " + message);
+    }
+
+    static IEnumerator Visit(InspectionStation station)
+    {
+        yield return null; // Allow BogieController.Start to bind the published cases.
+        var legacyCamera = Camera.main;
+        station.Enter();
+        var player = Object.FindObjectOfType<InspectionPlayer>();
+        var bogie = station.GetComponent<BogieController>();
+        var boxes = station.GetComponentsInChildren<AxleBoxPart>().ToDictionary(p => p.position);
+        Physics.SyncTransforms();
+        Check(Camera.main == player.Eye && Camera.allCamerasCount == 1, "single inspection camera");
+        Check(boxes.Count == 4 && station.GetComponentsInChildren<AxleBoxInteractable>().Length == 4, "four interaction targets");
+        var origin = player.transform.position;
+
+        // Push into the bogie. Its central envelope must block the capsule before the camera enters.
+        for (int i = 0; i < 80; i++) player.Walk(Vector2.up, Vector2.zero, 0.02f);
+        Check(player.transform.position.x < -1.28f && player.transform.position.x > origin.x + 1, "walk and bogie collision");
+        station.Pause();
+        Check(station.CurrentView == InspectionStation.View.Paused && Time.timeScale == 0, "pause");
+        station.Resume();
+        Check(Time.timeScale > 0 && station.CurrentView == InspectionStation.View.Walking, "resume");
+
+        double start = Time.realtimeSinceStartupAsDouble;
+        int rendered = 0;
+        Camera.CameraCallback countRender = cam => { if (cam == player.Eye) rendered++; };
+        Camera.onPostRender += countRender;
+        foreach (var id in new[] { "1L", "2L", "2R", "1R" })
+        {
+            var box = boxes[id];
+            var goal = new Vector3(Mathf.Sign(box.transform.position.x) * 2.4f, 0, box.transform.position.z);
+            if (Mathf.Sign(goal.x) != Mathf.Sign(player.transform.position.x))
+            {
+                WalkTo(player, new Vector3(player.transform.position.x, 0, -2.65f));
+                WalkTo(player, new Vector3(goal.x, 0, -2.65f));
+            }
+            WalkTo(player, goal);
+            AimAt(player, box);
+            Check(player.Aim() == box, id + " centre ray");
+            if (!Application.isBatchMode && id == "1L")
+            {
+                yield return null;
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-a-walking.png"));
+                yield return null;
+            }
+            AimAt(player, box);
+            station.Interact();
+            Check(station.CurrentView == InspectionStation.View.Terminal && station.OpenBox == box &&
+                bogie.CurrentCase.position == id && station.Result == null, id + " terminal and case binding, view=" + station.CurrentView + ", aim=" + player.Aim()?.position);
+            station.RunReplay();
+            double timeout = Time.realtimeSinceStartupAsDouble + 12;
+            while (station.Result == null && Time.realtimeSinceStartupAsDouble < timeout) yield return null;
+            Check(station.Result == bogie.FindCaseByPosition(id), id + " replay result");
+            if (!Application.isBatchMode && id == "1L")
+            {
+                yield return null;
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-a-terminal.png"));
+                yield return null;
+            }
+            station.Resume();
+            Check(station.OpenBox == null && station.Result == null, id + " terminal closed");
+        }
+        double elapsed = Time.realtimeSinceStartupAsDouble - start;
+        Camera.onPostRender -= countRender;
+        Debug.LogFormat("[StationCheck] Game camera {0} renders / {1:F2}s = {2:F1} FPS; graphics={3}; size={4}x{5}",
+            rendered, elapsed, rendered / elapsed,
+            SystemInfo.graphicsDeviceName, Screen.width, Screen.height);
+        station.Pause();
+        station.ReturnToMenu();
+        Check(Camera.main == legacyCamera && Camera.allCamerasCount == 1 && Time.timeScale > 0, "restore overview");
+        station.Enter();
+        Check(Object.FindObjectsOfType<CharacterController>().Length == 1 &&
+            Vector3.Distance(player.transform.position, origin) < 0.01f, "re-enter at spawn without duplicate rig");
+        station.ReturnToMenu();
+    }
+
+    static void AimAt(InspectionPlayer player, AxleBoxPart box)
+    {
+        var toward = box.transform.position - player.Eye.transform.position;
+        var rotation = Quaternion.LookRotation(toward).eulerAngles;
+        var yaw = Mathf.DeltaAngle(player.transform.eulerAngles.y, rotation.y);
+        var pitch = Mathf.DeltaAngle(player.Eye.transform.localEulerAngles.x, rotation.x);
+        player.Walk(Vector2.zero, new Vector2(yaw, -pitch) / player.Sensitivity, 0);
+        Physics.SyncTransforms();
+    }
+
+    static void WalkTo(InspectionPlayer player, Vector3 goal)
+    {
+        for (int i = 0; i < 300; i++)
+        {
+            var offset = goal - player.transform.position;
+            offset.y = 0;
+            if (offset.magnitude < 0.06f) return;
+            var local = player.transform.InverseTransformDirection(offset.normalized);
+            player.Walk(new Vector2(local.x, local.z), Vector2.zero, 0.02f);
+        }
+        throw new InvalidOperationException("blocked walking to " + goal + " at " + player.transform.position);
+    }
+}
