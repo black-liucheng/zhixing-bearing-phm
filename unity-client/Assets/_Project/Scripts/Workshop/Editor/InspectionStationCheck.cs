@@ -28,7 +28,7 @@ public static class InspectionStationCheck
 
     public static void Run()
     {
-        EditorSceneManager.OpenScene("Assets/_Project/Scenes/Main.unity");
+        EditorSceneManager.OpenScene("Assets/_Project/Scenes/InspectionWorkshop.unity");
         SessionState.SetBool(Pending, true);
         if (!Application.isBatchMode) EditorApplication.ExecuteMenuItem("Window/General/Game");
         EditorApplication.EnterPlaymode();
@@ -80,11 +80,22 @@ public static class InspectionStationCheck
         Physics.SyncTransforms();
         Check(Camera.main == player.Eye && Camera.allCamerasCount == 1, "single inspection camera");
         Check(boxes.Count == 4 && station.GetComponentsInChildren<AxleBoxInteractable>().Length == 4, "four interaction targets");
+        const string expectedAsset = "Assets/_Project/Models/InspectionBogie.fbx";
+        foreach (var box in boxes.Values.OrderBy(box => box.position))
+        {
+            var mesh = box.bodyRenderer.GetComponent<MeshFilter>().sharedMesh;
+            var path = AssetDatabase.GetAssetPath(mesh);
+            Check(path == expectedAsset, box.position + " visual housing uses " + path);
+        }
+        var barrier = station.transform.Find("Inspection bay").GetComponent<BoxCollider>().bounds;
+        Debug.Log("[StationCheck] Imported model bounds " + barrier);
         var origin = player.transform.position;
 
         // Push into the bogie. Its central envelope must block the capsule before the camera enters.
         for (int i = 0; i < 80; i++) player.Walk(Vector2.up, Vector2.zero, 0.02f);
-        Check(player.transform.position.x < -1.28f && player.transform.position.x > origin.x + 1, "walk and bogie collision");
+        var end = player.transform.position;
+        float gap = end.x < barrier.center.x ? barrier.min.x - end.x : end.x - barrier.max.x;
+        Check(gap >= 0.20f && gap < 0.42f && Vector3.Distance(end, origin) > 1f, "walk and imported bogie collision");
         station.Pause();
         Check(station.CurrentView == InspectionStation.View.Paused && Time.timeScale == 0, "pause");
         station.Resume();
@@ -97,11 +108,14 @@ public static class InspectionStationCheck
         foreach (var id in new[] { "1L", "2L", "2R", "1R" })
         {
             var box = boxes[id];
-            var goal = new Vector3(Mathf.Sign(box.transform.position.x) * 2.4f, 0, box.transform.position.z);
-            if (Mathf.Sign(goal.x) != Mathf.Sign(player.transform.position.x))
+            var housing = box.bodyRenderer.bounds.center;
+            float side = Mathf.Sign(housing.x - barrier.center.x);
+            var goal = new Vector3((side < 0 ? barrier.min.x : barrier.max.x) + side * 0.95f, 0, housing.z);
+            if (side != Mathf.Sign(player.transform.position.x - barrier.center.x))
             {
-                WalkTo(player, new Vector3(player.transform.position.x, 0, -2.65f));
-                WalkTo(player, new Vector3(goal.x, 0, -2.65f));
+                float aisle = barrier.min.z - 0.9f;
+                WalkTo(player, new Vector3(player.transform.position.x, 0, aisle));
+                WalkTo(player, new Vector3(goal.x, 0, aisle));
             }
             WalkTo(player, goal);
             AimAt(player, box);
@@ -109,7 +123,7 @@ public static class InspectionStationCheck
             if (!Application.isBatchMode && id == "1L")
             {
                 yield return null;
-                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-a-walking.png"));
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-a-fbx-walking.png"));
                 yield return null;
             }
             AimAt(player, box);
@@ -123,7 +137,7 @@ public static class InspectionStationCheck
             if (!Application.isBatchMode && id == "1L")
             {
                 yield return null;
-                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-a-terminal.png"));
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-a-fbx-terminal.png"));
                 yield return null;
             }
             station.Resume();
@@ -145,7 +159,7 @@ public static class InspectionStationCheck
 
     static void AimAt(InspectionPlayer player, AxleBoxPart box)
     {
-        var toward = box.transform.position - player.Eye.transform.position;
+        var toward = box.bodyRenderer.bounds.center - player.Eye.transform.position;
         var rotation = Quaternion.LookRotation(toward).eulerAngles;
         var yaw = Mathf.DeltaAngle(player.transform.eulerAngles.y, rotation.y);
         var pitch = Mathf.DeltaAngle(player.Eye.transform.localEulerAngles.x, rotation.x);

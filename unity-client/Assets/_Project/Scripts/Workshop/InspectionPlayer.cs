@@ -34,11 +34,12 @@ namespace Zhixing.Workshop
             head.AddComponent<AudioListener>();
         }
 
-        public void Spawn()
+        public void Spawn(Vector3 spawn, Vector3 initialTarget)
         {
             motor.enabled = false;
-            transform.SetPositionAndRotation(new Vector3(-3.3f, 0.04f, 1.1f), Quaternion.Euler(0, 90, 0));
-            pitch = 24f;
+            var angles = Quaternion.LookRotation(initialTarget - spawn - eye.transform.localPosition).eulerAngles;
+            transform.SetPositionAndRotation(spawn, Quaternion.Euler(0, angles.y, 0));
+            pitch = Mathf.DeltaAngle(0, angles.x);
             eye.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
             fallSpeed = 0;
             motor.enabled = true;
@@ -60,7 +61,7 @@ namespace Zhixing.Workshop
             if (!Physics.Raycast(ray, out var hit, 2.25f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
                 return null;
             var target = hit.collider.GetComponent<AxleBoxInteractable>();
-            return target != null ? target.Part : hit.collider.GetComponentInParent<AxleBoxPart>();
+            return target != null ? target.Part : null;
         }
     }
 }

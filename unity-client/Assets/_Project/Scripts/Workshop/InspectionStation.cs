@@ -13,12 +13,13 @@ namespace Zhixing.Workshop
         public AxleBoxPart OpenBox { get; private set; }
         public CaseData Result { get; private set; }
 
+        [SerializeField] Transform bogieModel;
+
         InspectionPlayer player;
         BogieController bogie;
         Camera overview;
         GameObject bay;
-        AxleBoxInteractable[] targets;
-        WheelSpin[] spinningWheels;
+        Vector3 spawn, firstHousing;
         AxleBoxPart hover;
         CaseData pendingReplay;
         Font font;
@@ -46,17 +47,19 @@ namespace Zhixing.Workshop
             if (bay == null)
             {
                 bay = new GameObject("Inspection bay");
-                InspectionBay.Build(bay.transform, GetComponentsInChildren<AxleBoxPart>());
-                targets = GetComponentsInChildren<AxleBoxInteractable>();
+                bay.transform.SetParent(transform, false);
+                var boxes = bogieModel.GetComponentsInChildren<AxleBoxPart>();
+                var bounds = InspectionBay.Build(bay.transform, bogieModel, boxes);
+                firstHousing = System.Array.Find(boxes, box => box.position == "1L").bodyRenderer.bounds.center;
+                float side = Mathf.Sign(firstHousing.x - bounds.center.x);
+                float edge = side < 0 ? bounds.min.x : bounds.max.x;
+                spawn = new Vector3(edge + side * 1.65f, 0.04f, firstHousing.z);
                 var rig = new GameObject("Inspector");
                 rig.transform.SetParent(bay.transform, false);
                 player = rig.AddComponent<InspectionPlayer>();
-                spinningWheels = System.Array.FindAll(GetComponentsInChildren<WheelSpin>(), w => w.enabled);
             }
             bay.SetActive(true);
-            foreach (var target in targets) target.gameObject.SetActive(true);
-            foreach (var wheel in spinningWheels) wheel.enabled = false;
-            player.Spawn();
+            player.Spawn(spawn, firstHousing);
             SetView(View.Walking);
         }
 
@@ -129,8 +132,6 @@ namespace Zhixing.Workshop
             if (CurrentView == View.Menu) return;
             Resume();
             SetView(View.Menu);
-            foreach (var target in targets) target.gameObject.SetActive(false);
-            foreach (var wheel in spinningWheels) wheel.enabled = true;
             bay.SetActive(false);
             overview.gameObject.SetActive(true);
             bogie.SelectDefault();

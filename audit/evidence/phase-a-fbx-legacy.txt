@@ -1,0 +1,80 @@
+[自检] PASS 结构：BogieRoot 下 2 轴 + 4 轴箱 + 1 构架
+[自检] PASS 结构：2 根车轴
+[自检] PASS 结构：4 个车轮（含 WheelSpin）
+[自检] PASS 结构：4 车轮 × 16 片轮箍
+[自检] PASS 结构：4 轮盘
+[自检] PASS 结构：4 轮毂
+[自检] PASS 结构：4 车轮 × 6 减重孔
+[自检] PASS 结构：2 传动齿轮体
+[自检] PASS 结构：2 齿轮 × 20 齿
+[自检] PASS 结构：2 齿轮毂
+[自检] PASS 结构：2 齿轮箱 × 4 板
+[自检] PASS 结构：4 车轮压装挡肩
+[自检] PASS 结构：4 齿轮压装挡肩
+[自检] PASS 结构：4 个轴箱
+[自检] PASS 结构：4 轴箱 × 双圈弹簧（8 柱）
+[自检] PASS 结构：4 轴承 × 20 滚子（双列）
+[自检] PASS 结构：4 轴承 × 16 片外圈壳
+[自检] PASS 结构：4 轴承 × 3 处外圈挡边
+[自检] PASS 结构：4 轴承 × 双内圈
+[自检] PASS 结构：4 轴承 × 2 处内圈挡边
+[自检] PASS 结构：4 轴承 × 20 兜孔隔条
+[自检] PASS 结构：4 轴承 × 保持架中圈
+[自检] PASS 结构：4 轴承 × 迷宫双级密封（4 盘）
+[自检] PASS 结构：8 端盖 × 6 螺栓
+[自检] PASS 结构：4 轴箱 × 12 螺栓凸台
+[自检] PASS 结构：4 轴箱 × 4 角筋板
+[自检] PASS 结构：4 轴箱 × 2 防尘挡圈
+[自检] PASS 结构：4 轴箱 × 注油嘴（嘴+头）
+[自检] PASS 结构：4 轴箱 × 温度传感器
+[自检] PASS 结构：2 轴 × 2 轴颈台阶
+[自检] PASS 结构：4 转臂（转臂式轴箱定位）
+[自检] PASS 结构：4 橡胶节点
+[自检] PASS 结构：2 端梁
+[自检] PASS 结构：1 牵引横梁
+[自检] PASS 结构：牵引拉杆与安装座
+[自检] PASS 结构：抗侧滚扭杆与两根扭臂
+[自检] PASS 结构：4 制动盘 + 4 轮毂（盘形制动）
+[自检] PASS 结构：4 夹钳（钳体+双闸片+吊架）
+[自检] PASS 结构：4 踏面制动单元（闸瓦+吊杆+制动缸）
+[自检] PASS 结构：存在轴箱 1L
+[自检] PASS 结构：存在轴箱 1R
+[自检] PASS 结构：存在轴箱 2L
+[自检] PASS 结构：存在轴箱 2R
+[自检] PASS 坐标：1L 在左前（-0.98, +1.10）
+[自检] PASS 坐标：2R 在右后（+0.98, -1.10）
+[自检] PASS 碰撞体：只有 4 个（每个轴箱体一个）
+[自检] PASS 碰撞体：全部是轴箱体自身的 BoxCollider
+[自检] PASS 组件：1L 挂有 AxleBoxPart 与 AxleBoxController
+[自检] PASS 组件：1L 的 position 字段正确
+[自检] PASS 标签：1L 编号正确
+[自检] PASS 组件：1R 挂有 AxleBoxPart 与 AxleBoxController
+[自检] PASS 组件：1R 的 position 字段正确
+[自检] PASS 标签：1R 编号正确
+[自检] PASS 组件：2L 挂有 AxleBoxPart 与 AxleBoxController
+[自检] PASS 组件：2L 的 position 字段正确
+[自检] PASS 标签：2L 编号正确
+[自检] PASS 组件：2R 挂有 AxleBoxPart 与 AxleBoxController
+[自检] PASS 组件：2R 的 position 字段正确
+[自检] PASS 标签：2R 编号正确
+[自检] PASS 车轮：轴 1 两个轮子都有 WheelSpin
+[自检] PASS 颜色：1L = normal（正常）
+[自检] PASS 故障标记：1L（normal）
+[自检] PASS 颜色：1R = warning（预警）
+[自检] PASS 故障标记：1R（outer）
+[自检] PASS 颜色：2L = attention（关注）
+[自检] PASS 故障标记：2L（inner）
+[自检] PASS 颜色：2R = severe（严重）
+[自检] PASS 故障标记：2R（outer）
+[自检] PASS 场次绑定：1L = normal_01
+[自检] PASS 场次绑定：1R = warning_01
+[自检] PASS 场次绑定：2L = uncertain_01
+[自检] PASS 场次绑定：2R = outer_01
+[自检] PASS 故障标记：1R（ball）
+[自检] PASS 故障标记：1R（inner）
+[自检] PASS 故障标记：1R（outer）
+[自检] PASS 故障标记：1R（normal）
+[自检] PASS 默认选中：1L
+[自检] PASS 默认案例：场次的 1L
+[自检] 全部通过（78 项）
+Exiting without the bug reporter. Application will terminate with return code 0
