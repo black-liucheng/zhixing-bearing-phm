@@ -1,0 +1,23 @@
+unity方案\cases.json dbea364c23f2346660fcb137f686816de2d92f2f0b110468425dd8c5322cba6d ['generated_at', 'note', 'scenario', 'cases'] None 6
+  case: ['case_id', 'position', 'label_true', 'label_pred', 'confidence', 'probs', 'features', 'provenance', 'level', 'reason', 'workorder', 'images']
+unity方案\score.json ccab6a3f0416e2cd2a919ad354ee7151e90fdf23939e8dd49322862afc48cbb8 ['version', 'updated', 'note', 'time_limit_sec', 'weights', 'rules', 'grades', 'workorder_fields'] 1.0 0
+unity-client\Assets\StreamingAssets\cases.json dbea364c23f2346660fcb137f686816de2d92f2f0b110468425dd8c5322cba6d ['generated_at', 'note', 'scenario', 'cases'] None 6
+  case: ['case_id', 'position', 'label_true', 'label_pred', 'confidence', 'probs', 'features', 'provenance', 'level', 'reason', 'workorder', 'images']
+zhixing-mvp\data\demo_cases.json dbea364c23f2346660fcb137f686816de2d92f2f0b110468425dd8c5322cba6d ['generated_at', 'note', 'scenario', 'cases'] None 6
+  case: ['case_id', 'position', 'label_true', 'label_pred', 'confidence', 'probs', 'features', 'provenance', 'level', 'reason', 'workorder', 'images']
+zhixing-mvp\data\scenario.json df0eb2887af33dad1aa05309134704de0210fa9ca20bfad2bd6bb69297e6fd99 ['id', 'name', 'bindings'] None 0
+zhixing-mvp\outputs\智行轨检-网页离线演示\zhixing-web\data\demo_cases.json dbea364c23f2346660fcb137f686816de2d92f2f0b110468425dd8c5322cba6d ['generated_at', 'note', 'scenario', 'cases'] None 6
+  case: ['case_id', 'position', 'label_true', 'label_pred', 'confidence', 'probs', 'features', 'provenance', 'level', 'reason', 'workorder', 'images']
+scene GameObjects 721 roots ['Main Camera', 'GameRoot']
+Camera 1 BoxCollider 4 CharacterController 0 PrefabInstance 0
+CaseLoader.cs 1
+DiagnosisData.cs 0
+LevelPalette.cs 0
+AxleBoxController.cs 4
+BogieController.cs 1
+AxleBoxPart.cs 4
+BogieBuilder.cs 0
+FaceCamera.cs 4
+WheelSpin.cs 4
+BogieModelEditorMenu.cs 0
+BogieModelSelfCheck.cs 0

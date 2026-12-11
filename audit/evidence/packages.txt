@@ -1,0 +1,12 @@
+Name: numpy
+Version: 2.5.5
+Location: C:\Users\LIU\Projects\zhixing-bearing-phm\.venv\Lib\site-packages
+Name: torch
+Version: 2.15.0
+Location: C:\Users\LIU\Projects\zhixing-bearing-phm\.venv\Lib\site-packages
+Name: scipy
+Version: 1.18.1
+Location: C:\Users\LIU\Projects\zhixing-bearing-phm\.venv\Lib\site-packages
+Name: scikit-learn
+Version: 1.9.1
+Location: C:\Users\LIU\Projects\zhixing-bearing-phm\.venv\Lib\site-packages

@@ -1,0 +1,14 @@
+ README.md                           |   9 ++-
+ zhixing-mvp/README.md               |  25 +++++++-
+ zhixing-mvp/contract/schema.md      |  15 +++++
+ zhixing-mvp/export_cases.py         |  24 +++++---
+ zhixing-mvp/model/eval.py           |  65 ++++++++++++++++---
+ zhixing-mvp/model/health_trend.py   | 109 ++++++++++++++++++++++++++------
+ zhixing-mvp/model/infer.py          |   8 ++-
+ zhixing-mvp/model/train.py          |   4 +-
+ zhixing-mvp/server.py               |  68 +++++++++++++++++++-
+ zhixing-mvp/tools/stability_test.py |  40 +++++++++---
+ zhixing-mvp/web/app.js              | 120 +++++++++++++++++++++++++++++++++++-
+ zhixing-mvp/web/index.html          |  37 ++++++++++-
+ zhixing-mvp/web/style.css           |  17 +++++
+ 13 files changed, 483 insertions(+), 58 deletions(-)

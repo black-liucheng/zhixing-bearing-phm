@@ -1,0 +1,24 @@
+## main...origin/main
+ M README.md
+ M zhixing-mvp/README.md
+ M zhixing-mvp/contract/schema.md
+ M zhixing-mvp/export_cases.py
+ M zhixing-mvp/model/eval.py
+ M zhixing-mvp/model/health_trend.py
+ M zhixing-mvp/model/infer.py
+ M zhixing-mvp/model/train.py
+ M zhixing-mvp/server.py
+ M zhixing-mvp/tools/stability_test.py
+ M zhixing-mvp/web/app.js
+ M zhixing-mvp/web/index.html
+ M zhixing-mvp/web/style.css
+?? "unity-client/Assets/New Folder.meta"
+?? zhixing-mvp/data/trend_xjtu.json
+?? zhixing-mvp/diagnose_file.py
+?? zhixing-mvp/docs/立项实施与验收.md
+?? zhixing-mvp/model/metrics_rul_xjtu.json
+?? zhixing-mvp/model/rul_eval.py
+?? zhixing-mvp/rules/workorder_records.py
+?? zhixing-mvp/tools/package_web.py
+?? zhixing-mvp/web/img/trend_xjtu.png
+?? 工创队资料/

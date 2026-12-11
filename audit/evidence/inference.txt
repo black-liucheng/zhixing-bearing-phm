@@ -1,0 +1,10 @@
+3.14.3 (tags/v3.14.3:323c59a, Feb  3 2026, 16:04:56) [MSC v.1944 64 bit (AMD64)]
+best.pt sha256 6ea2735fd61c020ea5733911cf0e2219dbe86a1a7aab2eb9299d9ca0ee31648d
+ball_01 1024 cc3fcbf09ca172b2602799b627a0f9f5b55a10ee9e27db512441bca0e06882fe {'case_id': 'ball_01', 'dataset': 'CWRU', 'sampling_rate': 12000, 'load_hp': 3, 'record': 121, 'label': 'ball', 'position': '1R'}
+inner_01 1024 0ab39b10f5de6188eaef27192132be223331d8b65164585d9d42eafc93a1e220 {'case_id': 'inner_01', 'dataset': 'CWRU', 'sampling_rate': 12000, 'load_hp': 1, 'record': 106, 'label': 'inner', 'position': '2L'}
+normal_01 1024 fea31969efa796aae010db930c36f989b040bd6953202d72b24b010aafa13557 {'case_id': 'normal_01', 'dataset': 'CWRU', 'sampling_rate': 12000, 'load_hp': 0, 'record': 97, 'label': 'normal', 'position': '1L'}
+outer_01 1024 1bb9f68695a250a918c2b5cdfb980fa27eeac4b27cc655abf9320318b3c425c6 {'case_id': 'outer_01', 'dataset': 'CWRU', 'sampling_rate': 12000, 'load_hp': 2, 'record': 132, 'label': 'outer', 'position': '2R'}
+uncertain_01 1024 9acbe484acaea811c36c4236b99c813f1b4c7f18dfbb48fc33b145423fd2f0fa {'case_id': 'uncertain_01', 'dataset': 'CWRU-derived', 'sampling_rate': 12000, 'load_hp': 2, 'record': 132, 'label': 'outer', 'position': '2L', 'synthetic': True, 'source': 'CWRU 132.mat 第 30 号窗口 + 4 dB 高斯白噪声（seed=10），用于演示低置信度转人工复核'}
+warning_01 1024 788a7a2249015223b1b508713cdc3b001df2695892b222eba15cfcba7b13e3d0 {'case_id': 'warning_01', 'dataset': 'CWRU-derived', 'sampling_rate': 12000, 'load_hp': 2, 'record': 132, 'label': 'outer', 'position': '1R', 'synthetic': True, 'source': 'CWRU 132.mat 第 5 号窗口 + 8 dB 高斯白噪声（seed=0），用于演示『预警』级（判对但把握一般）'}
+normal_01 normal 0.9994189739227295 {'normal': 0.9994189739227295, 'inner': 0.0001982009271159768, 'outer': 0.0001436724851373583, 'ball': 0.00023915848578326404}
+uncertain_01 inner 0.5801128149032593 {'normal': 3.544163337210193e-05, 'inner': 0.5801128149032593, 'outer': 0.4198499619960785, 'ball': 1.8455663166605518e-06}

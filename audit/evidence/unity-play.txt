@@ -1,0 +1,4 @@
+Opening scene 'Assets/_Project/Scenes/Main.unity'
+[CaseLoader] 载入 6 个案例
+[BogieController] 已绑定 4 个案例到轴箱
+[BogieController] 选中 1L：正常，等级 正常

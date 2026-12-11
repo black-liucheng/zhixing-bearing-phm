@@ -1,0 +1,4 @@
+GET /api/case/uncertain_01?demo=1 200 0.002 ['case_id', 'confidence', 'features', 'images', 'label_pred', 'level', 'position', 'probs', 'provenance', 'reason', 'workorder'] inner None
+POST /api/diagnose/uncertain_01?demo=1 200 1.203 ['case_id', 'confidence', 'features', 'images', 'label_pred', 'level', 'position', 'probs', 'provenance', 'reason', 'workorder'] inner None
+GET /api/review/uncertain_01 200 0.012 ['case_id', 'label_true', 'provenance'] None outer
+GET and POST published payloads equal
