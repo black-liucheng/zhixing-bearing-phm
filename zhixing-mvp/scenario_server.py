@@ -4,12 +4,14 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
+import re
 from pathlib import Path
 from threading import Lock
 from uuid import uuid4
 
 from model.inference_service import DEFAULT_WEIGHTS, InferenceService, WaveformError
 from model.input_spec import PREPROCESS_VERSION
+from rules.decision_policy import POLICY
 
 from scenario.registry import load_registry
 from scenario.sessions import ScenarioError, ScenarioSessions
@@ -19,7 +21,8 @@ from scenario.signal_view import build_signal_view
 PORT = 8001
 MAX_BODY = 4096
 REVIEW_ROUTES = {f"/api/v1/review/{action}": action for action in ("start", "step", "reveal", "finalize", "signal")}
-POLICY_VERSION = "diagnosis-only-v1"
+WORKFLOW_ROUTES = {f"/api/v1/{name}": name for name in ("visits", "decisions", "workorders")}
+POLICY_VERSION = POLICY.policy_version
 LOG = logging.getLogger("inspection")
 
 
@@ -50,11 +53,18 @@ class ScenarioHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/v1/health":
             return self.send_json(200, self.server.health())
+        match = re.fullmatch(r"/api/v1/sessions/([a-zA-Z0-9_-]+)/summary", self.path)
+        if match:
+            try:
+                return self.send_json(200, self.server.sessions.summary(match.group(1)))
+            except ScenarioError as exc:
+                return self.send_json(exc.status, {"error_code": exc.code, "message": str(exc)})
         self.send_json(404, {"error_code": "not_found", "message": "接口不存在"})
 
     def do_POST(self):
         action = REVIEW_ROUTES.get(self.path)
-        if action is None and self.path not in ("/api/v1/scenarios", "/api/v1/diagnose"):
+        workflow = WORKFLOW_ROUTES.get(self.path)
+        if not action and not workflow and self.path not in ("/api/v1/scenarios", "/api/v1/diagnose"):
             return self.send_json(404, {"error_code": "not_found", "message": "接口不存在"})
         try:
             try:
@@ -65,6 +75,8 @@ class ScenarioHandler(BaseHTTPRequestHandler):
                 raise ScenarioError("invalid_json", "请求需要有效的 UTF-8 JSON") from exc
             if self.path == "/api/v1/scenarios":
                 status, response = 201, self.server.sessions.create(payload).public()
+            elif workflow:
+                status, response = 200, self.server.sessions.workflow(workflow, payload)
             elif action == "signal":
                 case = self.server.sessions.review_signal_case(payload)
                 status, response = 200, build_signal_view(case, payload["part"])
@@ -175,13 +187,14 @@ def main():
     parser.add_argument("--port", type=int, default=PORT)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    registry = load_registry(Path(__file__).resolve().parent / "data")
+    data = Path(__file__).resolve().parent / "data"
+    registry = load_registry(data)
     for issue in registry.issues:
         print(f"[case registry] {issue}")
     print(f"{registry.version}: {len(registry.cases)} cases ready", flush=True)
     print("Loading CNN on CPU...", flush=True)
     inference, model_error = load_inference()
-    with ScenarioHTTPServer(ScenarioSessions(registry), args.port,
+    with ScenarioHTTPServer(ScenarioSessions(registry, order_dir=data / "results" / "inspection_orders"), args.port,
                             inference=inference, model_error=model_error) as server:
         print(f"model_ready={inference is not None} {inference.model_version if inference else model_error}", flush=True)
         print(f"http://127.0.0.1:{server.server_port}/api/v1/health", flush=True)

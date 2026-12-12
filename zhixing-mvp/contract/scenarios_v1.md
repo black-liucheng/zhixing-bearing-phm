@@ -47,7 +47,7 @@
 
 HTTP 200 响应包含 `request_id`、`session_id`、`position`、`sample_token`、`status: "ok"`、`label_pred`、`confidence`、`probs`、`features`、`inference_ms`、`sampling_rate`、`input_length`、`provenance` 及各版本字段。概率顺序为 `normal`、`inner`、`outer`、`ball`。置信度为最大概率。来源只有数据集和加噪标记。服务日志还记录内部案例 ID、波形哈希和模型哈希，可与请求编号对应。
 
-`inference_ms` 记录输入整理、CNN 前向和概率计算耗时。服务的 5 秒时限覆盖后台任务中的波形读取、推理和特征提取。若任务超时，仍在运行的底层计算会占住工作线程直至结束，期间额外请求会返回繁忙状态。 `policy_version` 目前为 `diagnosis-only-v1`，表示本接口只给出模型结果，无严重度判定。
+`inference_ms` 记录输入整理、CNN 前向和概率计算耗时。服务的 5 秒时限覆盖后台任务中的波形读取、推理和特征提取。若任务超时，仍在运行的底层计算会占住工作线程直至结束，期间额外请求会返回繁忙状态。 `policy_version` 为 `inspection-training-v1`。诊断接口只给出模型结果。保存人工复核结论后，复盘接口才提供教学处置建议。
 
 | 状态码 | 诊断相关错误 |
 |---|---|
@@ -83,3 +83,32 @@ HTTP 200 响应包含 `request_id`、`session_id`、`position`、`sample_token`�
 `POST /api/v1/review/signal` 接收 `session_id`、`position`、`inspection_id` 和 `part`。零件接受 `outer`、`inner`、`rollers`、`cage`，且对应查看步骤已记录。响应版本为 `cwru-review-signal-v1`，以本轴箱登记波形的最新 1024 点计算 STFT 与包络谱。返回采样率、转速、来源、时频坐标、按频率行排列的强度，以及包络谱频率和相对幅值。包络谱 `resolution_hz` 是 FFT 原始频点间距。
 
 同一轴箱的各分件图谱共用同一驱动端信号。选中分件时，标记从 CWRU 驱动端 6205-2RS 参数表取得对应倍频，并按该案例的转速换算成 Hz。图中虚线为频率参考。图谱响应无场次答案、仿真线索或案例文件路径。 [CWRU 轴承与故障倍频](https://engineering.case.edu/bearingdatacenter/bearing-information)
+
+## 教学处置与复盘
+
+下列接口均使用 `/api/v1` 前缀。POST 都需要 `session_id` 和 `position`。成功返回 200。
+
+| 接口 | 其他请求字段 | 返回与约束 |
+|---|---|---|
+| POST `/visits` | 无 | 打开终端，返回该箱公开数据。每箱只计一次读取。 |
+| POST `/decisions` | `final_finding`、`action`、`reason` | 需已读取、走完八步拆检、提交判断并保存同一结论。依据为 1 至 160 字的单行文字。返回 `saved`、`decision_id`、动作、依据、策略和时间。相同内容可重试，改写返回 409。 |
+| POST `/workorders` | `decision_id` | 匹配场次、轴箱、决策后生成唯一教学工单。其他轴箱的编号返回 404，重复开单返回 409，写入失败返回 500，可重试。 |
+| GET `/sessions/{session_id}/summary` | 无 | 返回 `inspection-summary-v1`。含场次、版本、`rows`、`events`、`actions`、`score`、`model`。不存在的场次返回 404。 |
+
+每个 `rows` 条目记录读取、诊断、复核、处置与工单。仅在对应轴箱已提交人工判断后返回答案并计入模型命中统计。错误类型包括 `missed` 漏判、`false_alarm` 误报、`wrong_part` 部位错误和 `undecided` 不确定，正确为 `correct`。复核和工单引用开始拆检时冻结的诊断，保留请求编号、四类概率、特征与版本。
+
+### 训练规则
+
+服务端 `inspection-training-v1` 用前两类概率差小于 0.20 提醒分类不确定。RMS、峭度和 BPFO 幅值仅供查看，特征阈值未标定，单窗口无连续趋势。教学建议按已揭示的仿真证据、最终结论及数据加噪标记生成。
+
+| 条件 | 建议 | 从开单时起的模拟期限 |
+|---|---|---|
+| 人工确认损伤且与仿真证据一致 | 预警，专项检查 `inspect` | 48 小时 |
+| 结论不确定、与证据冲突，或正常结论使用了加噪样本 | 关注，安排复测 `retest` | 24 小时 |
+| 正常结论、证据一致、原始样本 | 正常，继续监测 `monitor` | 168 小时 |
+
+允许玩家选用不同动作，复盘标记与建议的差异。工单按玩家选择生成，包含轴箱、初诊、人工首判、最终结论、部位、处置、理由、仿真证据、数据源、策略版本、创建与到期时间、状态 `open`。正常部位为 `none`，未定部位为 `undetermined`。工单时间使用带 UTC 偏移量的 ISO 8601，团结显示本机时间。命令行启动的场次服务保存到 `data/results/inspection_orders/WO-*.json`，由服务端分配文件名。服务重启后文件保留，内存场次失效。以上规则仅用于训练，不可用于实际车辆的处置或放行。
+
+### 玩家过程分
+
+`inspection-process-v1` 每箱 24 分。读取 2 分、诊断 3 分、完成拆检并提交判断 5 分、首判命中 6 分、提交处置时最终结论正确 2 分且动作与建议一致另得 3 分、生成完整工单 3 分。四箱完成后结算时间分，12 分钟内 4 分，超时每开始 3 分钟扣 1 分，最低为零。服务器从创建场次计时，含暂停时间，在第四次开单后固定。模型命中率独立统计。

@@ -68,6 +68,7 @@ namespace Zhixing.Workshop
         public string request_id;
         public string label_pred;
         public float confidence;
+        public Features features;
     }
 
     [Serializable]
@@ -132,7 +133,7 @@ namespace Zhixing.Workshop
         public bool HasStep(string step) => steps_completed != null && Array.IndexOf(steps_completed, step) >= 0;
     }
 
-    static class ScenarioClient
+    static partial class ScenarioClient
     {
         const string ApiRoot = "http://127.0.0.1:8001/api/v1/";
         static readonly string[] Positions = { "1L", "1R", "2L", "2R" };
@@ -276,7 +277,14 @@ namespace Zhixing.Workshop
         static IEnumerator Post<T>(string route, object body, int timeout, Func<T, bool> isValid,
             Action<T> ready, Action<string> failed) where T : class
         {
-            using (var request = UnityWebRequest.Post(ApiRoot + route, JsonUtility.ToJson(body), "application/json"))
+            return SendJson(UnityWebRequest.Post(ApiRoot + route, JsonUtility.ToJson(body), "application/json"),
+                timeout, isValid, ready, failed);
+        }
+
+        static IEnumerator SendJson<T>(UnityWebRequest request, int timeout, Func<T, bool> isValid,
+            Action<T> ready, Action<string> failed) where T : class
+        {
+            using (request)
             {
                 request.timeout = timeout;
                 request.redirectLimit = 0;

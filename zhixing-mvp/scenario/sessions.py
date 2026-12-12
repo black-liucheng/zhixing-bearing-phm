@@ -9,6 +9,7 @@ from .errors import ScenarioError
 from .registry import Case, LABELS, POSITIONS, Registry
 from .reviews import Review
 from .signal_view import REFERENCES
+from .workflow import Workflow
 
 
 MODES = ("balanced", "random", "fixed_demo")
@@ -49,6 +50,7 @@ class Session:
     slots: tuple[Slot, ...]
     diagnoses: dict[str, dict] = field(default_factory=dict, repr=False, compare=False)
     reviews: dict[str, Review] = field(default_factory=dict, repr=False, compare=False)
+    workflow: Workflow = field(default_factory=Workflow, repr=False, compare=False)
 
     def public(self):
         return {
@@ -61,8 +63,9 @@ class Session:
 
 
 class ScenarioSessions:
-    def __init__(self, registry: Registry):
+    def __init__(self, registry: Registry, *, order_dir=None):
         self.registry = registry
+        self.order_dir = order_dir
         self.by_id = {case.case_id: case for case in registry.cases}
         self.by_label = {label: tuple(c for c in registry.cases if c.label == label) for label in LABELS}
         self._sessions = OrderedDict()
@@ -109,8 +112,28 @@ class ScenarioSessions:
         with self._lock:
             session, _ = self._resolve(session_id, position)
             session.diagnoses[position] = {key: result[key] for key in (
-                "request_id", "label_pred", "confidence", "model_version", "preprocess_version"
+                "request_id", "label_pred", "confidence", "probs", "features", "model_version",
+                "preprocess_version", "case_library_version", "policy_version"
             )}
+            session.workflow.event(position, "diagnosed", result["request_id"])
+
+    def workflow(self, action, payload):
+        fields = {"visits": set(), "decisions": {"final_finding", "action", "reason"},
+                  "workorders": {"decision_id"}}
+        if not isinstance(payload, dict) or payload.keys() != {"session_id", "position"} | fields[action]:
+            raise ScenarioError("invalid_request", "处置请求字段不完整或不受支持")
+        with self._lock:
+            session, slot = self._resolve(payload["session_id"], payload["position"])
+            if action == "visits":
+                return session.workflow.visit(slot)
+            if action == "decisions":
+                return session.workflow.decide(session, slot, payload)
+            return session.workflow.issue(session, slot, payload["decision_id"], self.order_dir)
+
+    def summary(self, session_id):
+        with self._lock:
+            session, _ = self._resolve(session_id, POSITIONS[0])
+            return session.workflow.summary(session)
 
     def review(self, action, payload):
         fields = {
@@ -125,6 +148,7 @@ class ScenarioSessions:
         with self._lock:
             session, slot = self._resolve(payload["session_id"], position)
             review = session.reviews.get(position)
+            previous = (review.state, len(review.steps_completed), review.final_finding) if review else None
             if action == "start":
                 if review is None:
                     diagnosis = session.diagnoses.get(position)
@@ -141,6 +165,8 @@ class ScenarioSessions:
                 review.reveal(payload["steps_completed"], payload["operator_finding"])
             else:
                 review.finalize(payload["final_finding"])
+            if previous != (review.state, len(review.steps_completed), review.final_finding):
+                session.workflow.event(position, payload.get("step", action), review.inspection_id)
             return review.response(slot)
 
     def review_signal_case(self, payload):

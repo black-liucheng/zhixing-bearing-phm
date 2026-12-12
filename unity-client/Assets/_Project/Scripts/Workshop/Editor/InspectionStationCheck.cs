@@ -17,6 +17,7 @@ public static class InspectionStationCheck
     const string RunScenarioKey = "Zhixing.InspectionStationCheck.Scenario";
     const string MissingModelKey = "Zhixing.InspectionStationCheck.MissingModel";
     const string RunReviewKey = "Zhixing.InspectionStationCheck.Review";
+    const string RunWorkflowKey = "Zhixing.InspectionStationCheck.Workflow";
     static int errors;
 
     static InspectionStationCheck()
@@ -35,12 +36,14 @@ public static class InspectionStationCheck
     public static void RunMissingModel() => Begin(true, true);
 
     public static void RunReview() => Begin(true, false, true);
+    public static void RunWorkflow() => Begin(true, false, true, true);
 
-    static void Begin(bool scenario, bool missingModel = false, bool review = false)
+    static void Begin(bool scenario, bool missingModel = false, bool review = false, bool workflow = false)
     {
         SessionState.SetBool(RunScenarioKey, scenario);
         SessionState.SetBool(MissingModelKey, missingModel);
         SessionState.SetBool(RunReviewKey, review);
+        SessionState.SetBool(RunWorkflowKey, workflow);
         EditorSceneManager.OpenScene("Assets/_Project/Scenes/InspectionWorkshop.unity");
         SessionState.SetBool(Pending, true);
         if (!Application.isBatchMode) EditorApplication.ExecuteMenuItem("Window/General/Game");
@@ -86,6 +89,7 @@ public static class InspectionStationCheck
     static IEnumerator Visit(InspectionStation station, bool scenario, bool missingModel, bool review)
     {
         yield return null;
+        bool workflow = SessionState.GetBool(RunWorkflowKey, false);
         var legacyCamera = Camera.main;
         var bogie = station.GetComponent<BogieController>();
         Check(bogie.CurrentCase == null && bogie.FindCaseByPosition("1L") == null, "no replay loaded at startup");
@@ -188,9 +192,9 @@ public static class InspectionStationCheck
                 while (station.Result == null && Time.realtimeSinceStartupAsDouble < timeout) yield return null;
                 Check(station.Result != null && station.Result == bogie.FindCaseByPosition(id), id + " replay result");
             }
-            if (review && (id == "1L" || id == "2L"))
+            if (review && (workflow || id == "1L" || id == "2L"))
             {
-                var exercise = ReviewAt(station, player, box);
+                var exercise = ReviewAt(station, player, box, workflow);
                 while (exercise.MoveNext()) yield return exercise.Current;
             }
             if (!review && !Application.isBatchMode && id == (scenario ? "2L" : "1L"))
@@ -202,6 +206,28 @@ public static class InspectionStationCheck
             station.Resume();
             Check(station.OpenBox == null && station.Result == null && station.LiveResult == null &&
                 station.DiagnosisError == null, id + " terminal closed");
+        }
+        if (workflow)
+        {
+            station.OpenWorkflow();
+            var desk = station.Workflow;
+            while (desk.IsBusy) yield return null;
+            var report = desk.Summary;
+            Check(report != null && desk.Error == null && report.score.complete && report.score.total == 100 &&
+                report.model.correct == 3 && report.model.evaluated == 4 && report.rows.All(r => r.Issued && r.visited),
+                "four orders, player 100/100, AI 3/4: " + desk.Error);
+            Check(report.Find("2L").model_error == "wrong_part" && report.Find("2L").operator_error == "correct",
+                "2L correction retained independently of AI");
+            Debug.Log("[StationCheck] completed session " + report.session_id);
+            if (!Application.isBatchMode)
+            {
+                yield return null;
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-e-summary.png"));
+                yield return null;
+                yield return null;
+            }
+            station.CloseWorkflow();
+            Check(station.CurrentView == InspectionStation.View.Walking, "return from summary to workshop");
         }
         if (review)
         {
@@ -285,6 +311,14 @@ public static class InspectionStationCheck
             station.StartScenario("fixed_demo", "20261211");
             while (station.IsCreatingScenario) yield return null;
             Check(station.Session != null && station.Session.session_id != priorSessionId, "new session after re-entering");
+            if (workflow)
+            {
+                station.OpenWorkflow();
+                while (station.Workflow.IsBusy) yield return null;
+                Check(station.Workflow.Summary?.score.total == 0 && station.Workflow.Summary.rows.All(r =>
+                    !r.Issued && !r.Diagnosed && !r.visited), "next session has no stale orders or points");
+                station.CloseWorkflow();
+            }
         }
         else station.Enter();
         Check(Object.FindObjectsOfType<CharacterController>().Length == 1 &&
@@ -414,7 +448,7 @@ public static class InspectionStationCheck
         }
     }
 
-    static IEnumerator ReviewAt(InspectionStation station, InspectionPlayer player, AxleBoxPart box)
+    static IEnumerator ReviewAt(InspectionStation station, InspectionPlayer player, AxleBoxPart box, bool workflow)
     {
         var id = box.position;
         var diagnosis = station.LiveResult;
@@ -497,7 +531,7 @@ public static class InspectionStationCheck
             review.ToggleFocus();
         }
 
-        string finding = id == "2L" ? "outer" : "normal";
+        string finding = id == "1L" ? "normal" : "outer";
         review.SubmitFinding(finding);
         while (review.IsBusy) yield return null;
         var result = review.Snapshot;
@@ -518,7 +552,40 @@ public static class InspectionStationCheck
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-d2-review.png"));
             yield return null;
         }
-        station.CloseReview();
+        if (workflow)
+        {
+            station.OpenWorkflow();
+            var desk = station.Workflow;
+            while (desk.IsBusy) yield return null;
+            Check(desk.Current?.Finalized == true && desk.Current.visited && !desk.Current.Decided &&
+                desk.Current.diagnosis.request_id == diagnosis.request_id && desk.Error == null,
+                id + " opens matching decision record: " + desk.Error);
+            if (!Application.isBatchMode && id == "2L")
+            {
+                yield return null;
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-e-decision.png"));
+                yield return null;
+            }
+            desk.Decide(finding == "normal" ? "monitor" : "inspect",
+                finding == "normal" ? "各分件表面均匀，按计划监测。" : "外圈滚道可见局部剥落，安排专项检查。");
+            while (desk.IsBusy) yield return null;
+            Check(desk.Current.Decided && !desk.Current.Issued && desk.Current.action_correct && desk.Error == null,
+                id + " decision saved separately from work order: " + desk.Error);
+            desk.Issue();
+            while (desk.IsBusy) yield return null;
+            Check(desk.Current.Issued && desk.Error == null && desk.Current.work_order.final_decision == finding &&
+                DateTimeOffset.Parse(desk.Current.work_order.deadline) > DateTimeOffset.Parse(desk.Current.work_order.created_at),
+                id + " persisted order with dynamic deadline: " + desk.Error);
+            if (!Application.isBatchMode && id == "2L")
+            {
+                yield return null;
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-e-order.png"));
+                yield return null;
+                yield return null;
+            }
+            station.CloseWorkflow();
+        }
+        else station.CloseReview();
         Check(station.CurrentView == InspectionStation.View.Terminal && !review.IsOpen, id + " closes review preview");
     }
 

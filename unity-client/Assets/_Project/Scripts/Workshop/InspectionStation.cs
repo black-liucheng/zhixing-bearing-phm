@@ -11,7 +11,7 @@ namespace Zhixing.Workshop
     [RequireComponent(typeof(BogieController))]
     public class InspectionStation : MonoBehaviour
     {
-        public enum View { Menu, Walking, Terminal, Paused, Review }
+        public enum View { Menu, Walking, Terminal, Paused, Review, Workflow }
         public View CurrentView { get; private set; }
         public AxleBoxPart OpenBox { get; private set; }
         public CaseData Result { get; private set; }
@@ -21,6 +21,8 @@ namespace Zhixing.Workshop
         int diagnosisAttempt;
         public ScenarioSession Session { get; private set; }
         public InspectionReview Review { get; private set; }
+        public InspectionWorkflow Workflow { get; private set; }
+        public string VisitError { get; private set; }
         readonly Dictionary<string, LiveDiagnosis> diagnosedBoxes = new Dictionary<string, LiveDiagnosis>();
         public string ScenarioError { get; private set; }
         public bool IsCreatingScenario { get; private set; }
@@ -53,6 +55,7 @@ namespace Zhixing.Workshop
         {
             bogie = GetComponent<BogieController>();
             Review = gameObject.AddComponent<InspectionReview>();
+            Workflow = gameObject.AddComponent<InspectionWorkflow>();
             bogie.DiagnosisCompleted += OnReplay;
         }
 
@@ -119,11 +122,13 @@ namespace Zhixing.Workshop
             {
                 if (CurrentView == View.Walking) Pause();
                 else if (CurrentView == View.Review) CloseReview();
+                else if (CurrentView == View.Workflow) CloseWorkflow();
                 else Resume();
                 return;
             }
             if (CurrentView == View.Terminal && Input.GetKeyDown(KeyCode.E)) { Resume(); return; }
             if (CurrentView != View.Walking) return;
+            if (Session != null && Input.GetKeyDown(KeyCode.Tab)) { OpenWorkflow(); return; }
             // Locking the cursor can recenter the system pointer on the next frame.
             var look = Time.frameCount > lockFrame + 1
                 ? new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) : Vector2.zero;
@@ -143,6 +148,38 @@ namespace Zhixing.Workshop
             if (Session != null && diagnosedBoxes.TryGetValue(part.position, out var diagnosis))
                 LiveResult = diagnosis;
             SetView(View.Terminal);
+            if (Session != null) ReadSlot();
+        }
+
+        void ReadSlot()
+        {
+            var session = Session;
+            var slot = OpenSlot;
+            VisitError = null;
+            StartCoroutine(ScenarioClient.Visit(session, slot, _ => { }, message =>
+            {
+                if (session == Session && OpenSlot == slot) VisitError = message;
+            }));
+        }
+
+        public void OpenWorkflow()
+        {
+            if (Session == null) return;
+            if (CurrentView == View.Review)
+            {
+                if (string.IsNullOrEmpty(Review.Snapshot?.final_finding)) return;
+                Review.Close();
+            }
+            else if (CurrentView != View.Walking && CurrentView != View.Terminal) return;
+            Workflow.Open(Session, OpenSlot?.position);
+            SetView(View.Workflow);
+        }
+
+        public void CloseWorkflow()
+        {
+            if (CurrentView != View.Workflow) return;
+            Workflow.Close();
+            SetView(OpenBox == null ? View.Walking : View.Terminal);
         }
 
         public void RunReplay()
@@ -209,6 +246,7 @@ namespace Zhixing.Workshop
             if (CurrentView == View.Menu || CurrentView == View.Walking) return;
             if (CurrentView == View.Paused) Time.timeScale = priorTimeScale;
             if (CurrentView == View.Review) Review.Close();
+            if (CurrentView == View.Workflow) Workflow.Close();
             pendingReplay = null;
             OpenBox = null;
             Result = null;
@@ -273,7 +311,7 @@ namespace Zhixing.Workshop
             if (font == null) font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 18);
             var oldFont = GUI.skin.font;
             GUI.skin.font = font;
-            float scale = Mathf.Clamp(Mathf.Min(Screen.width / 850f, Screen.height / 540f), 0.65f, 1.65f);
+            float scale = Mathf.Clamp(Mathf.Min(Screen.width / 850f, Screen.height / 540f), 0.4f, 1.65f);
             var savedMatrix = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             float width = Screen.width / scale, height = Screen.height / scale;
@@ -285,7 +323,10 @@ namespace Zhixing.Workshop
             {
                 GUI.Box(new Rect(16, 16, 252, 32), Session == null ? "检修工位   /   离线回放" : "检修工位   /   服务端场次");
                 if (Session != null)
+                {
                     GUI.Box(new Rect(16, 54, 252, 30), "本局种子   " + Session.seed);
+                    GUI.Box(new Rect(16, 90, 252, 30), "[Tab]  巡检进度与复盘");
+                }
                 GUI.Box(new Rect(16, height - 45, 360, 30), "WASD 移动     鼠标转向     Esc 暂停");
                 GUI.DrawTexture(new Rect(width / 2 - 2, height / 2 - 2, 4, 4), Texture2D.whiteTexture);
                 if (hover != null)
@@ -293,9 +334,10 @@ namespace Zhixing.Workshop
             }
             else
             {
-                float panelWidth = CurrentView == View.Review ? Mathf.Min(width - 24, 1008) : 410;
-                float panelHeight = CurrentView == View.Review ? Mathf.Min(height - 20, 520) :
-                    Session != null && CurrentView == View.Terminal ? 404 : 316;
+                bool wide = CurrentView == View.Review || CurrentView == View.Workflow;
+                float panelWidth = wide ? Mathf.Min(width - 24, 1008) : 410;
+                float panelHeight = wide ? Mathf.Min(height - 20, 520) :
+                    Session != null && CurrentView == View.Terminal ? 472 : 316;
                 var panel = new Rect((width - panelWidth) / 2, (height - panelHeight) / 2, panelWidth, panelHeight);
                 var tint = GUI.color;
                 GUI.color = new Color(0.07f, 0.12f, 0.14f, 1f);
@@ -308,7 +350,8 @@ namespace Zhixing.Workshop
                         alignment = TextAnchor.MiddleLeft, normal = { textColor = Color.white } };
                 GUILayout.BeginArea(new Rect(panel.x + 18, panel.y + 12, panel.width - 36, panel.height - 24));
                 if (CurrentView == View.Terminal) DrawTerminal();
-                else if (CurrentView == View.Review) Review.Draw(panelText, CloseReview, panel.width - 36, panel.height - 24);
+                else if (CurrentView == View.Review) Review.Draw(panelText, CloseReview, OpenWorkflow, panel.width - 36, panel.height - 24);
+                else if (CurrentView == View.Workflow) Workflow.Draw(panelText, panel.width - 36, CloseWorkflow);
                 else DrawPause();
                 GUILayout.EndArea();
             }
@@ -363,6 +406,7 @@ namespace Zhixing.Workshop
                     GUILayout.Label(result.model_version, panelText);
                 }
                 if (!string.IsNullOrEmpty(DiagnosisError)) GUILayout.Label(DiagnosisError, panelText);
+                if (!string.IsNullOrEmpty(VisitError) && GUILayout.Button("重读轴箱数据   " + VisitError)) ReadSlot();
                 GUILayout.FlexibleSpace();
                 GUI.enabled = !IsDiagnosing;
                 if (GUILayout.Button(IsDiagnosing ? "正在运行 CNN…" : "运行 CNN 诊断", GUILayout.Height(34)))
@@ -370,6 +414,7 @@ namespace Zhixing.Workshop
                 GUI.enabled = LiveResult != null && !IsDiagnosing;
                 if (GUILayout.Button("进入人工拆检", GUILayout.Height(34))) StartReview();
                 GUI.enabled = true;
+                if (GUILayout.Button("处置与工单   /   本局复盘", GUILayout.Height(34))) OpenWorkflow();
                 if (GUILayout.Button("返回工位    [E / Esc]", GUILayout.Height(32))) Resume();
                 return;
             }

@@ -1,0 +1,71 @@
+{
+  "work_order_id": "WO-EB5CAEE406C34BCF",
+  "session_id": "S-jeeN3xFtzGhnzEJ18Gx7_Q",
+  "position": "2L",
+  "decision_id": "DC-d11fc5bfb3264f66812e5c9de7fc699f",
+  "ai_result": {
+    "request_id": "D-8d1dec06bfb746529e848cfd50ab1271",
+    "label_pred": "inner",
+    "confidence": 0.5801128149032593,
+    "probs": {
+      "normal": 3.544163337210193e-05,
+      "inner": 0.5801128149032593,
+      "outer": 0.4198499619960785,
+      "ball": 1.8455663166605518e-06
+    },
+    "features": {
+      "rms": 0.6671,
+      "kurtosis": 6.22,
+      "bpfo_amp": 0.2885
+    },
+    "model_version": "bearing-cnn-v1-6ea2735fd61c020e",
+    "preprocess_version": "window1024-v1",
+    "case_library_version": "cases-v1-fa7c3280285a3656",
+    "policy_version": "inspection-training-v1"
+  },
+  "operator_finding": "outer",
+  "final_decision": "outer",
+  "fault_part": "outer_ring",
+  "action": "inspect",
+  "reason": "外圈滚道可见局部剥落，安排专项检查。",
+  "created_at": "2026-12-12T08:17:58+00:00",
+  "deadline": "2026-12-14T08:17:58+00:00",
+  "status": "open",
+  "policy_version": "inspection-training-v1",
+  "policy": {
+    "policy_version": "inspection-training-v1",
+    "level": "warning",
+    "recommended_action": "inspect",
+    "reason": "复核结论与仿真损伤相符，建议专项检查。",
+    "uncertain": true,
+    "data_quality": "noise_added",
+    "feature_anomaly": "uncalibrated",
+    "trend": "unavailable",
+    "operator_finding": "outer",
+    "final_finding": "outer"
+  },
+  "evidence": {
+    "inspection_id": "I-2cc7bd0a3c014eaf8f18b7fbd972fc25",
+    "kind": "simulated_label_mapping",
+    "key": "outer_damage",
+    "steps": [
+      "open_cover",
+      "inspect_section",
+      "expose_bearing",
+      "inspect_inner",
+      "inspect_outer",
+      "inspect_rollers",
+      "inspect_cage",
+      "record_evidence"
+    ]
+  },
+  "source": {
+    "position": "2L",
+    "sample_token": "T-0ImAUor3NceIDDj-dKLb8w",
+    "data_status": "ready",
+    "source_type": "CWRU-derived",
+    "synthetic": true,
+    "sampling_rate": 12000,
+    "case_library_version": "cases-v1-fa7c3280285a3656"
+  }
+}

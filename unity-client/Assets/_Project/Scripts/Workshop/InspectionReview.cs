@@ -166,7 +166,7 @@ namespace Zhixing.Workshop
             else charts[part] = new ReviewSignalView(result);
         }
 
-        public void Draw(GUIStyle line, Action close, float width, float height)
+        public void Draw(GUIStyle line, Action close, Action openWorkflow, float width, float height)
         {
             PrepareStyles(line);
             GUILayout.BeginHorizontal();
@@ -197,7 +197,7 @@ namespace Zhixing.Workshop
                 GUILayout.Label("AI 初诊   " + NameOf(diagnosis.label_pred) + "   " + diagnosis.confidence.ToString("P2"), line);
                 if (InSection) DrawSectionKey();
                 if (Exposed) DrawPartSelector(right);
-                if (Snapshot.Revealed) DrawRevealed(line);
+                if (Snapshot.Revealed) DrawRevealed(line, openWorkflow);
                 else DrawSteps(line);
             }
             if (!string.IsNullOrEmpty(Error)) GUILayout.Label(Error, note);
@@ -411,7 +411,7 @@ namespace Zhixing.Workshop
             GUI.enabled = enabled;
         }
 
-        void DrawRevealed(GUIStyle line)
+        void DrawRevealed(GUIStyle line, Action openWorkflow)
         {
             GUILayout.Label("人工判断   " + NameOf(Snapshot.operator_finding) +
                 (Snapshot.operator_correct ? "   与真值一致" : "   与真值不一致"), line);
@@ -420,6 +420,7 @@ namespace Zhixing.Workshop
             if (!string.IsNullOrEmpty(Snapshot.final_finding))
             {
                 GUILayout.Label("复核后结论   " + NameOf(Snapshot.final_finding), line);
+                if (GUILayout.Button("进入处置与工单", GUILayout.Height(35))) openWorkflow();
                 return;
             }
             bool enabled = GUI.enabled;
