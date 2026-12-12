@@ -1,11 +1,13 @@
-﻿"""Seeded assignments and private in-memory session state."""
+"""Seeded assignments and private in-memory session state."""
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import random
 import secrets
 from threading import Lock
 
+from .errors import ScenarioError
 from .registry import Case, LABELS, POSITIONS, Registry
+from .reviews import Review
 
 
 MODES = ("balanced", "random", "fixed_demo")
@@ -16,13 +18,6 @@ EVIDENCE = {
     "outer": ("outer_ring", "outer_damage"),
     "ball": ("rolling_element", "roller_damage"),
 }
-
-
-class ScenarioError(ValueError):
-    def __init__(self, code, message, status=400):
-        super().__init__(message)
-        self.code = code
-        self.status = status
 
 
 @dataclass(frozen=True)
@@ -51,6 +46,8 @@ class Session:
     mode: str
     case_library_version: str
     slots: tuple[Slot, ...]
+    diagnoses: dict[str, dict] = field(default_factory=dict, repr=False, compare=False)
+    reviews: dict[str, Review] = field(default_factory=dict, repr=False, compare=False)
 
     def public(self):
         return {
@@ -93,14 +90,57 @@ class ScenarioSessions:
                 self._sessions.popitem(last=False)
         return session
 
-    def lookup(self, session_id: str, position: str) -> Slot:
+    def _resolve(self, session_id: str, position: str) -> tuple[Session, Slot]:
+        if not isinstance(session_id, str) or not session_id:
+            raise ScenarioError("invalid_session", "缺少有效的场次编号")
         if position not in POSITIONS:
             raise ScenarioError("invalid_position", "位置必须为 1L、1R、2L 或 2R")
-        with self._lock:
-            session = self._sessions.get(session_id)
+        session = self._sessions.get(session_id)
         if session is None:
             raise ScenarioError("session_not_found", "场次不存在或已过期", 404)
-        return session.slots[POSITIONS.index(position)]
+        return session, session.slots[POSITIONS.index(position)]
+
+    def lookup(self, session_id: str, position: str) -> Slot:
+        with self._lock:
+            return self._resolve(session_id, position)[1]
+
+    def record_diagnosis(self, session_id, position, result):
+        with self._lock:
+            session, _ = self._resolve(session_id, position)
+            session.diagnoses[position] = {key: result[key] for key in (
+                "request_id", "label_pred", "confidence", "model_version", "preprocess_version"
+            )}
+
+    def review(self, action, payload):
+        fields = {
+            "start": set(),
+            "step": {"inspection_id", "step"},
+            "reveal": {"inspection_id", "steps_completed", "operator_finding"},
+            "finalize": {"inspection_id", "final_finding"},
+        }
+        if not isinstance(payload, dict) or payload.keys() != {"session_id", "position"} | fields[action]:
+            raise ScenarioError("invalid_request", "拆检请求字段不完整或不受支持")
+        position = payload["position"]
+        with self._lock:
+            session, slot = self._resolve(payload["session_id"], position)
+            review = session.reviews.get(position)
+            if action == "start":
+                if review is None:
+                    diagnosis = session.diagnoses.get(position)
+                    if diagnosis is None:
+                        raise ScenarioError("diagnosis_required", "请先完成本轴箱的实时 CNN 诊断", 409)
+                    review = Review(dict(diagnosis), position)
+                    session.reviews[position] = review
+                    review.change("not_started", "start")
+            elif review is None or payload["inspection_id"] != review.inspection_id:
+                raise ScenarioError("inspection_not_found", "当前轴箱没有匹配的拆检记录", 404)
+            elif action == "step":
+                review.advance(payload["step"])
+            elif action == "reveal":
+                review.reveal(payload["steps_completed"], payload["operator_finding"])
+            else:
+                review.finalize(payload["final_finding"])
+            return review.response(slot)
 
     def _assign(self, mode: str, seed: int):
         rng = random.Random(seed)

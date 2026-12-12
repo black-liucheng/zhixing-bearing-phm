@@ -1,0 +1,105 @@
+test_bad_request_wrong_position_missing_session_and_model (test_live_diagnosis.LiveDiagnosisTests.test_bad_request_wrong_position_missing_session_and_model) ... 127.0.0.1 - - [12/Dec/2026 11:02:26] "GET /api/v1/health HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:26] "POST /api/v1/scenarios HTTP/1.1" 201 -
+127.0.0.1 - - [12/Dec/2026 11:02:26] "POST /api/v1/diagnose HTTP/1.1" 400 -
+127.0.0.1 - - [12/Dec/2026 11:02:26] "POST /api/v1/diagnose HTTP/1.1" 400 -
+127.0.0.1 - - [12/Dec/2026 11:02:26] "POST /api/v1/diagnose HTTP/1.1" 404 -
+127.0.0.1 - - [12/Dec/2026 11:02:26] "POST /api/v1/diagnose HTTP/1.1" 503 -
+ok
+test_invalid_checkpoint_is_not_ready (test_live_diagnosis.LiveDiagnosisTests.test_invalid_checkpoint_is_not_ready) ... ok
+test_live_http_matches_baseline_probabilities_without_truth (test_live_diagnosis.LiveDiagnosisTests.test_live_http_matches_baseline_probabilities_without_truth) ... 127.0.0.1 - - [12/Dec/2026 11:02:27] "GET /api/v1/health HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/scenarios HTTP/1.1" 201 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/diagnose HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/diagnose HTTP/1.1" 200 -
+ok
+test_load_once_and_backward_compatible_file_buffer_cli (test_live_diagnosis.LiveDiagnosisTests.test_load_once_and_backward_compatible_file_buffer_cli) ... ok
+test_review_enforces_steps_and_keeps_model_operator_and_final_distinct (test_live_diagnosis.LiveDiagnosisTests.test_review_enforces_steps_and_keeps_model_operator_and_final_distinct) ... 127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/scenarios HTTP/1.1" 201 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/start HTTP/1.1" 409 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/diagnose HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/start HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/reveal HTTP/1.1" 409 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/finalize HTTP/1.1" 409 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/step HTTP/1.1" 409 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/start HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/diagnose HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/reveal HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/reveal HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/reveal HTTP/1.1" 409 -
+127.0.0.1 - - [12/Dec/2026 11:02:27] "POST /api/v1/review/finalize HTTP/1.1" 200 -
+ok
+test_review_evidence_mapping_and_box_isolation (test_live_diagnosis.LiveDiagnosisTests.test_review_evidence_mapping_and_box_isolation) ... 127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/scenarios HTTP/1.1" 201 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/diagnose HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/start HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 404 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/reveal HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/diagnose HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/start HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 404 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/reveal HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/diagnose HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/start HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 404 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/reveal HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/diagnose HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/start HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 404 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/step HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:28] "POST /api/v1/review/reveal HTTP/1.1" 200 -
+ok
+test_timeout_leaves_health_available_and_does_not_queue_another_job (test_live_diagnosis.LiveDiagnosisTests.test_timeout_leaves_health_available_and_does_not_queue_another_job) ... 127.0.0.1 - - [12/Dec/2026 11:02:29] "POST /api/v1/scenarios HTTP/1.1" 201 -
+127.0.0.1 - - [12/Dec/2026 11:02:29] "POST /api/v1/diagnose HTTP/1.1" 504 -
+127.0.0.1 - - [12/Dec/2026 11:02:29] "GET /api/v1/health HTTP/1.1" 200 -
+127.0.0.1 - - [12/Dec/2026 11:02:29] "POST /api/v1/diagnose HTTP/1.1" 503 -
+ok
+test_waveform_read_errors_are_explicit (test_live_diagnosis.LiveDiagnosisTests.test_waveform_read_errors_are_explicit) ... ok
+test_bad_json_oversize_and_duplicate_position (test_scenarios.ScenarioHTTPTests.test_bad_json_oversize_and_duplicate_position) ... 127.0.0.1 - - [12/Dec/2026 11:02:30] "POST /api/v1/scenarios HTTP/1.1" 400 -
+127.0.0.1 - - [12/Dec/2026 11:02:30] "POST /api/v1/scenarios HTTP/1.1" 413 -
+127.0.0.1 - - [12/Dec/2026 11:02:30] "POST /api/v1/scenarios HTTP/1.1" 400 -
+ok
+test_create_response_and_legacy_routes_are_absent (test_scenarios.ScenarioHTTPTests.test_create_response_and_legacy_routes_are_absent) ... 127.0.0.1 - - [12/Dec/2026 11:02:30] "POST /api/v1/scenarios HTTP/1.1" 201 -
+127.0.0.1 - - [12/Dec/2026 11:02:30] "GET /api/review/outer_01 HTTP/1.1" 404 -
+ok
+test_case_library_rejects_missing_bad_label_rate_and_short_wave (test_scenarios.ScenarioTests.test_case_library_rejects_missing_bad_label_rate_and_short_wave) ... ok
+test_fixed_demo_uses_verified_config_and_keeps_truth_private (test_scenarios.ScenarioTests.test_fixed_demo_uses_verified_config_and_keeps_truth_private) ... ok
+test_invalid_requests (test_scenarios.ScenarioTests.test_invalid_requests) ... ok
+test_library_validates_all_current_case_pairs (test_scenarios.ScenarioTests.test_library_validates_all_current_case_pairs) ... ok
+test_random_and_balanced_have_unique_positions_and_vary_across_seeds (test_scenarios.ScenarioTests.test_random_and_balanced_have_unique_positions_and_vary_across_seeds) ... ok
+test_same_seed_repeats_all_three_modes_and_keeps_session_tokens_fresh (test_scenarios.ScenarioTests.test_same_seed_repeats_all_three_modes_and_keeps_session_tokens_fresh) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 14.709s
+
+OK

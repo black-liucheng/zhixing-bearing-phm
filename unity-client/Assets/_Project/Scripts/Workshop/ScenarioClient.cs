@@ -62,6 +62,38 @@ namespace Zhixing.Workshop
         public bool synthetic;
     }
 
+    [Serializable]
+    public class ReviewDiagnosis
+    {
+        public string request_id;
+        public string label_pred;
+        public float confidence;
+    }
+
+    [Serializable]
+    public class ReviewSnapshot
+    {
+        public string inspection_id;
+        public string position;
+        public string sample_token;
+        public string review_version;
+        public string state;
+        public string[] required_steps;
+        public string[] steps_completed;
+        public ReviewDiagnosis diagnosis;
+        public string label_true;
+        public string fault_part;
+        public string evidence_kind;
+        public string evidence_key;
+        public string source_type;
+        public string operator_finding;
+        public bool operator_correct;
+        public string final_finding;
+
+        public bool Revealed => state == "truth_revealed";
+        public bool HasStep(string step) => Array.IndexOf(steps_completed, step) >= 0;
+    }
+
     static class ScenarioClient
     {
         const string ApiRoot = "http://127.0.0.1:8001/api/v1/";
@@ -83,6 +115,35 @@ namespace Zhixing.Workshop
         }
 
         [Serializable]
+        class ReviewRequest
+        {
+            public string session_id;
+            public string position;
+        }
+
+        [Serializable]
+        class StepRequest : ReviewRequest
+        {
+            public string inspection_id;
+            public string step;
+        }
+
+        [Serializable]
+        class RevealRequest : ReviewRequest
+        {
+            public string inspection_id;
+            public string[] steps_completed;
+            public string operator_finding;
+        }
+
+        [Serializable]
+        class FinalizeRequest : ReviewRequest
+        {
+            public string inspection_id;
+            public string final_finding;
+        }
+
+        [Serializable]
         class ErrorResponse
         {
             public string error_code;
@@ -100,6 +161,50 @@ namespace Zhixing.Workshop
         {
             var payload = new DiagnosisRequest { session_id = session.session_id, position = slot.position };
             return Post<LiveDiagnosis>("diagnose", payload, 8, result => IsValid(result, session, slot), ready, failed);
+        }
+
+        public static IEnumerator OpenReview(ScenarioSession session, ScenarioSlot slot,
+            Action<ReviewSnapshot> ready, Action<string> failed)
+        {
+            var payload = new ReviewRequest { session_id = session.session_id, position = slot.position };
+            return PostReview("start", slot, payload, ready, failed);
+        }
+
+        public static IEnumerator RecordReviewStep(ScenarioSession session, ScenarioSlot slot, ReviewSnapshot snapshot,
+            string step, Action<ReviewSnapshot> ready, Action<string> failed)
+        {
+            var payload = new StepRequest { session_id = session.session_id, position = slot.position,
+                inspection_id = snapshot.inspection_id, step = step };
+            return PostReview("step", slot, payload, ready, failed);
+        }
+
+        public static IEnumerator RevealReview(ScenarioSession session, ScenarioSlot slot, ReviewSnapshot snapshot,
+            string finding, Action<ReviewSnapshot> ready, Action<string> failed)
+        {
+            var payload = new RevealRequest { session_id = session.session_id, position = slot.position,
+                inspection_id = snapshot.inspection_id, steps_completed = snapshot.steps_completed, operator_finding = finding };
+            return PostReview("reveal", slot, payload, ready, failed);
+        }
+
+        public static IEnumerator FinalizeReview(ScenarioSession session, ScenarioSlot slot, ReviewSnapshot snapshot,
+            string finding, Action<ReviewSnapshot> ready, Action<string> failed)
+        {
+            var payload = new FinalizeRequest { session_id = session.session_id, position = slot.position,
+                inspection_id = snapshot.inspection_id, final_finding = finding };
+            return PostReview("finalize", slot, payload, ready, failed);
+        }
+
+        static IEnumerator PostReview(string action, ScenarioSlot slot, ReviewRequest payload,
+            Action<ReviewSnapshot> ready, Action<string> failed)
+        {
+            return Post<ReviewSnapshot>("review/" + action, payload, 5, review =>
+                review != null && review.position == slot.position && review.sample_token == slot.sample_token &&
+                review.review_version == "simulated-review-v1" && !string.IsNullOrEmpty(review.inspection_id) &&
+                review.diagnosis != null && review.required_steps?.Length == 7 && review.steps_completed != null &&
+                (review.Revealed
+                    ? review.evidence_kind == "simulated_label_mapping" && review.source_type == slot.source_type
+                    : string.IsNullOrEmpty(review.evidence_key) && string.IsNullOrEmpty(review.label_true)),
+                ready, failed);
         }
 
         static IEnumerator Post<T>(string route, object body, int timeout, Func<T, bool> isValid,

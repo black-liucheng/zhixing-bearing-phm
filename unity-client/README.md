@@ -50,6 +50,8 @@ unity-client/
 - 「服务端场次」使用本地 Python 分配案例。先运行 [run_scenarios.bat](../zhixing-mvp/run_scenarios.bat)，看到 `model_ready=True` 后保留窗口。再在工位入口选择分配模式、填写种子并创建场次。靠近轴箱按 E，并点击「运行 CNN 诊断」。终端会显示样本来源、预测类别和模型置信度。服务接口见[场次与诊断服务 v1](../zhixing-mvp/contract/scenarios_v1.md)。
 - 「进入离线回放工位」直接播放已发布的固定案例，在终端点击「运行诊断回放」可见预先生成的结果。
 
+在服务端场次完成诊断后，可点「进入人工拆检」。按提示打开外罩、展开轴承并检查四个零件，再提交你的判断。服务随后揭示仿真证据，可单独保存复核后的结论。
+
 旧程序化场景及建模工具位于 [旧版归档](../archive/legacy-procedural-bogie/README.md)。当前构建场景为 `InspectionWorkshop.unity`。
 
 ## 已配好的工程设置（不要改）

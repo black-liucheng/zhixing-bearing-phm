@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 using Zhixing.Data;
@@ -10,7 +11,7 @@ namespace Zhixing.Workshop
     [RequireComponent(typeof(BogieController))]
     public class InspectionStation : MonoBehaviour
     {
-        public enum View { Menu, Walking, Terminal, Paused }
+        public enum View { Menu, Walking, Terminal, Paused, Review }
         public View CurrentView { get; private set; }
         public AxleBoxPart OpenBox { get; private set; }
         public CaseData Result { get; private set; }
@@ -19,6 +20,8 @@ namespace Zhixing.Workshop
         public bool IsDiagnosing { get; private set; }
         int diagnosisAttempt;
         public ScenarioSession Session { get; private set; }
+        public InspectionReview Review { get; private set; }
+        readonly Dictionary<string, LiveDiagnosis> diagnosedBoxes = new Dictionary<string, LiveDiagnosis>();
         public string ScenarioError { get; private set; }
         public bool IsCreatingScenario { get; private set; }
         public ScenarioSlot OpenSlot => Session?.FindSlot(OpenBox?.position);
@@ -49,6 +52,7 @@ namespace Zhixing.Workshop
         void Awake()
         {
             bogie = GetComponent<BogieController>();
+            Review = gameObject.AddComponent<InspectionReview>();
             bogie.DiagnosisCompleted += OnReplay;
         }
 
@@ -114,6 +118,7 @@ namespace Zhixing.Workshop
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (CurrentView == View.Walking) Pause();
+                else if (CurrentView == View.Review) CloseReview();
                 else Resume();
                 return;
             }
@@ -135,6 +140,8 @@ namespace Zhixing.Workshop
             OpenBox = part;
             Result = null;
             if (Session == null) bogie.Select(part);
+            if (Session != null && diagnosedBoxes.TryGetValue(part.position, out var diagnosis))
+                LiveResult = diagnosis;
             SetView(View.Terminal);
         }
 
@@ -164,8 +171,23 @@ namespace Zhixing.Workshop
             // A response from a closed terminal must not affect another box or session.
             if (attempt != diagnosisAttempt) yield break;
             LiveResult = result;
+            if (result != null) diagnosedBoxes[slot.position] = result;
             DiagnosisError = error;
             IsDiagnosing = false;
+        }
+
+        public void StartReview()
+        {
+            if (CurrentView != View.Terminal || OpenSlot == null || LiveResult == null || IsDiagnosing) return;
+            Review.Open(Session, OpenSlot, OpenBox);
+            SetView(View.Review);
+        }
+
+        public void CloseReview()
+        {
+            if (CurrentView != View.Review) return;
+            Review.Close();
+            SetView(View.Terminal);
         }
 
         void OnReplay(CaseData data)
@@ -186,6 +208,7 @@ namespace Zhixing.Workshop
         {
             if (CurrentView == View.Menu || CurrentView == View.Walking) return;
             if (CurrentView == View.Paused) Time.timeScale = priorTimeScale;
+            if (CurrentView == View.Review) Review.Close();
             pendingReplay = null;
             OpenBox = null;
             Result = null;
@@ -204,6 +227,7 @@ namespace Zhixing.Workshop
             bay.SetActive(false);
             overview.gameObject.SetActive(true);
             Session = null;
+            diagnosedBoxes.Clear();
             bogie.ClearReplay();
             Cursor.lockState = priorLock;
             Cursor.visible = priorCursorVisible;
@@ -269,8 +293,9 @@ namespace Zhixing.Workshop
             }
             else
             {
-                const float panelWidth = 410;
-                float panelHeight = Session != null && CurrentView == View.Terminal ? 370 : 316;
+                float panelWidth = CurrentView == View.Review ? 780 : 410;
+                float panelHeight = CurrentView == View.Review ? 428 :
+                    Session != null && CurrentView == View.Terminal ? 404 : 316;
                 var panel = new Rect((width - panelWidth) / 2, (height - panelHeight) / 2, panelWidth, panelHeight);
                 var tint = GUI.color;
                 GUI.color = new Color(0.07f, 0.12f, 0.14f, 1f);
@@ -283,6 +308,7 @@ namespace Zhixing.Workshop
                         alignment = TextAnchor.MiddleLeft, normal = { textColor = Color.white } };
                 GUILayout.BeginArea(new Rect(panel.x + 18, panel.y + 12, panel.width - 36, panel.height - 24));
                 if (CurrentView == View.Terminal) DrawTerminal();
+                else if (CurrentView == View.Review) Review.Draw(panelText, CloseReview);
                 else DrawPause();
                 GUILayout.EndArea();
             }
@@ -341,6 +367,8 @@ namespace Zhixing.Workshop
                 GUI.enabled = !IsDiagnosing;
                 if (GUILayout.Button(IsDiagnosing ? "正在运行 CNN…" : "运行 CNN 诊断", GUILayout.Height(34)))
                     RunLiveDiagnosis();
+                GUI.enabled = LiveResult != null && !IsDiagnosing;
+                if (GUILayout.Button("进入人工拆检", GUILayout.Height(34))) StartReview();
                 GUI.enabled = true;
                 if (GUILayout.Button("返回工位    [E / Esc]", GUILayout.Height(32))) Resume();
                 return;

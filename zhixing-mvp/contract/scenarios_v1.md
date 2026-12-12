@@ -24,7 +24,7 @@
 
 成功返回 HTTP 201。顶层字段为 `session_id`、`mode`、`seed`、`case_library_version`、`slots`。每个位置只提供 `position`、`sample_token`、`data_status`、`source_type`、`synthetic`、`sampling_rate`。案例库版本包含案例摘要，场次 ID 和样本令牌每局各自生成。
 
-波形路径、案例 ID、真实类别、故障部件、复核证据和来源细节保存在服务端。会话位于内存，保留最近 256 局，重启后清空。旧 Web 回放服务仍使用自己的接口和端口。教学模式的真值隔离覆盖服务端场次 API 和 Unity 的场次入口。固定演示配置及原始训练资料本身可由有本地文件权限的人员查看。
+波形路径、案例 ID、真实类别、故障部件、复核证据和来源细节由服务端管理。真实类别、故障部件及复核证据在提交人工判断后才返回。会话位于内存，保留最近 256 局，重启后清空。旧 Web 回放服务仍使用自己的接口和端口。教学模式的真值隔离覆盖服务端场次 API 和 Unity 的场次入口。固定演示配置及原始训练资料本身可由有本地文件权限的人员查看。
 
 | 状态码 | 含义 |
 |---|---|
@@ -60,3 +60,20 @@ HTTP 200 响应包含 `request_id`、`session_id`、`position`、`sample_token`�
 | 504 | 推理任务超时。 |
 
 团结的场次和诊断 HTTP 客户端均固定到 `127.0.0.1:8001`，并禁用重定向。为让独立程序访问这个本机 HTTP 服务，Player Settings 允许明文 HTTP。[Unity 2022.3 的 HTTP 设置说明](https://docs.unity3d.com/cn/2022.3/ScriptReference/InsecureHttpOption.html)
+
+## 人工拆检复核
+
+在同一场次中，轴箱完成实时诊断后可以开始拆检。拆检以 `session_id`、`position` 和服务端返回的 `inspection_id` 标识，诊断快照在首次开始复核时冻结。后续重新运行 CNN 不会覆盖复核引用的原诊断。
+
+| POST 路由 | 请求字段 | 行为 |
+|---|---|---|
+| `/api/v1/review/start` | `session_id`、`position` | 开始或继续同一轴箱的复核，返回当前步骤和原诊断。 |
+| `/api/v1/review/step` | 以上字段、`inspection_id`、`step` | 记录一次合法步骤。打开外罩后才可展开，四个零件可以按任意顺序检查，检查完才可记录完成。 |
+| `/api/v1/review/reveal` | `session_id`、`position`、`inspection_id`、`steps_completed`、`operator_finding` | 同时核对客户端步骤清单与服务端进度，然后记录人工判断并揭示真值。 |
+| `/api/v1/review/finalize` | `session_id`、`position`、`inspection_id`、`final_finding` | 揭示后保存复核后的结论。 |
+
+步骤是 `open_cover`、`expose_bearing`、`inspect_outer`、`inspect_inner`、`inspect_rollers`、`inspect_cage`、`record_evidence`。状态顺序为 `not_started` → `cover_opened` → `bearing_exposed` → `component_inspection` → `evidence_recorded` → `review_submitted` → `truth_revealed`。最后两次状态写入在同一个请求中完成。
+
+成功响应为 HTTP 200，包含 `inspection_id`、`position`、`sample_token`、`review_version`、`state`、`required_steps`、`steps_completed` 及原 `diagnosis`。只有揭示后才返回 `label_true`、`fault_part`、`evidence_key`、`evidence_kind`、`source_type`、`operator_finding`、`operator_correct` 和 `final_finding`。其中 `evidence_kind` 为 `simulated_label_mapping`，`final_finding` 在保存前为 null。两种人工结论都可选 CNN 四类或 `unknown`。保持架可以观察，分类仍为现有四类。
+
+跳步、缺少诊断和试图改写已提交的判断返回 409。错误轴箱或拆检编号返回 404。相同提交可安全重试。进度、原判断与最终结论随场次保存在内存中，服务会记录各次状态变化。

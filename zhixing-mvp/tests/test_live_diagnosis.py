@@ -1,4 +1,4 @@
-﻿from contextlib import contextmanager
+from contextlib import contextmanager
 from dataclasses import replace
 from http.client import HTTPConnection
 from io import BytesIO
@@ -12,6 +12,7 @@ from unittest.mock import patch
 from model.inference_service import DEFAULT_WEIGHTS, InferenceService, WaveformError
 from model.input_spec import LABELS, PREPROCESS_VERSION
 from scenario.registry import POSITIONS, load_registry
+from scenario.reviews import REQUIRED_STEPS
 from scenario.sessions import ScenarioSessions
 from scenario_server import ScenarioHTTPServer, load_inference
 
@@ -147,6 +148,76 @@ class LiveDiagnosisTests(unittest.TestCase):
                         self.inference.diagnose(data)
                     self.assertEqual(status, error.exception.status)
                     self.assertEqual(code, error.exception.code)
+
+    def test_review_enforces_steps_and_keeps_model_operator_and_final_distinct(self):
+        with running_server(self.registry, inference=self.inference) as server:
+            query, _ = self.create_request(server, "2L")
+            status, error = request(server, "review/start", query)
+            self.assertEqual((409, "diagnosis_required"), (status, error["error_code"]))
+            status, diagnosis = request(server, "diagnose", query)
+            self.assertEqual((200, "inner"), (status, diagnosis["label_pred"]))
+            status, review = request(server, "review/start", query)
+            self.assertEqual((200, "not_started"), (status, review["state"]))
+            self.assertTrue(PRIVATE_KEYS.isdisjoint(review))
+            details = {**query, "inspection_id": review["inspection_id"]}
+            full_answer = {**details, "steps_completed": list(REQUIRED_STEPS), "operator_finding": "outer"}
+
+            status, error = request(server, "review/reveal", full_answer)
+            self.assertEqual((409, "review_incomplete"), (status, error["error_code"]))
+            status, error = request(server, "review/finalize", {**details, "final_finding": "outer"})
+            self.assertEqual((409, "review_incomplete"), (status, error["error_code"]))
+            status, error = request(server, "review/step", {**details, "step": "inspect_outer"})
+            self.assertEqual((409, "review_step_out_of_order"), (status, error["error_code"]))
+
+            for step in REQUIRED_STEPS:
+                status, review = request(server, "review/step", {**details, "step": step})
+                self.assertEqual(200, status)
+                self.assertTrue(PRIVATE_KEYS.isdisjoint(review))
+            status, resumed = request(server, "review/start", query)
+            self.assertEqual((200, review), (status, resumed))
+            status, newer = request(server, "diagnose", query)
+            self.assertEqual(200, status)
+            self.assertNotEqual(diagnosis["request_id"], newer["request_id"])
+            status, result = request(server, "review/reveal", full_answer)
+            self.assertEqual((200, "outer", "outer_ring", "outer_damage", True), (
+                status, result["label_true"], result["fault_part"], result["evidence_key"], result["operator_correct"]
+            ))
+            self.assertEqual(diagnosis["request_id"], result["diagnosis"]["request_id"])
+            self.assertEqual((200, result), request(server, "review/reveal", full_answer))
+            status, error = request(server, "review/reveal", {**full_answer, "operator_finding": "inner"})
+            self.assertEqual((409, "review_already_submitted"), (status, error["error_code"]))
+
+            status, final = request(server, "review/finalize", {**details, "final_finding": "outer"})
+            self.assertEqual(200, status)
+            self.assertEqual(("inner", "outer", "outer"),
+                             (final["diagnosis"]["label_pred"], final["operator_finding"], final["final_finding"]))
+
+    def test_review_evidence_mapping_and_box_isolation(self):
+        expected = {
+            "normal": ("normal", None), "inner": ("inner_damage", "inner_ring"),
+            "outer": ("outer_damage", "outer_ring"), "ball": ("roller_damage", "rolling_element"),
+        }
+        with running_server(self.registry, inference=self.inference) as server:
+            _, session = request(server, "scenarios", {**FIXED, "mode": "balanced"})
+            for position in POSITIONS:
+                query = {"session_id": session["session_id"], "position": position}
+                status, _ = request(server, "diagnose", query)
+                self.assertEqual(200, status)
+                status, review = request(server, "review/start", query)
+                self.assertEqual(200, status)
+                details = {**query, "inspection_id": review["inspection_id"]}
+                other = "1R" if position == "1L" else "1L"
+                status, error = request(server, "review/step", {**details, "position": other, "step": "open_cover"})
+                self.assertEqual((404, "inspection_not_found"), (status, error["error_code"]))
+                for step in REQUIRED_STEPS:
+                    status, _ = request(server, "review/step", {**details, "step": step})
+                    self.assertEqual(200, status)
+                status, result = request(server, "review/reveal", {
+                    **details, "steps_completed": list(REQUIRED_STEPS), "operator_finding": "unknown",
+                })
+                self.assertEqual(200, status)
+                self.assertFalse(result["operator_correct"])
+                self.assertEqual(expected[result["label_true"]], (result["evidence_key"], result["fault_part"]))
 
     def test_timeout_leaves_health_available_and_does_not_queue_another_job(self):
         release = Event()

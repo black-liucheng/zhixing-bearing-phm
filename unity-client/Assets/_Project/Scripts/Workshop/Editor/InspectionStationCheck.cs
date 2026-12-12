@@ -16,6 +16,7 @@ public static class InspectionStationCheck
     const string Pending = "Zhixing.InspectionStationCheck.Pending";
     const string RunScenarioKey = "Zhixing.InspectionStationCheck.Scenario";
     const string MissingModelKey = "Zhixing.InspectionStationCheck.MissingModel";
+    const string RunReviewKey = "Zhixing.InspectionStationCheck.Review";
     static int errors;
 
     static InspectionStationCheck()
@@ -33,10 +34,13 @@ public static class InspectionStationCheck
 
     public static void RunMissingModel() => Begin(true, true);
 
-    static void Begin(bool scenario, bool missingModel = false)
+    public static void RunReview() => Begin(true, false, true);
+
+    static void Begin(bool scenario, bool missingModel = false, bool review = false)
     {
         SessionState.SetBool(RunScenarioKey, scenario);
         SessionState.SetBool(MissingModelKey, missingModel);
+        SessionState.SetBool(RunReviewKey, review);
         EditorSceneManager.OpenScene("Assets/_Project/Scenes/InspectionWorkshop.unity");
         SessionState.SetBool(Pending, true);
         if (!Application.isBatchMode) EditorApplication.ExecuteMenuItem("Window/General/Game");
@@ -49,7 +53,7 @@ public static class InspectionStationCheck
         var station = Object.FindObjectOfType<InspectionStation>();
         if (station == null) { Finish("missing station"); return; }
         station.StartCoroutine(Guard(Visit(station, SessionState.GetBool(RunScenarioKey, false),
-            SessionState.GetBool(MissingModelKey, false))));
+            SessionState.GetBool(MissingModelKey, false), SessionState.GetBool(RunReviewKey, false))));
     }
 
     static IEnumerator Guard(IEnumerator checks)
@@ -79,7 +83,7 @@ public static class InspectionStationCheck
         Debug.Log("[StationCheck] PASS " + message);
     }
 
-    static IEnumerator Visit(InspectionStation station, bool scenario, bool missingModel)
+    static IEnumerator Visit(InspectionStation station, bool scenario, bool missingModel, bool review)
     {
         yield return null;
         var legacyCamera = Camera.main;
@@ -145,7 +149,7 @@ public static class InspectionStationCheck
             WalkTo(player, goal);
             AimAt(player, box);
             Check(player.Aim() == box, id + " centre ray");
-            if (!Application.isBatchMode && id == "1L")
+            if (!review && !Application.isBatchMode && id == "1L")
             {
                 yield return null;
                 ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, scenario ? "../Library/phase-c-walking.png" : "../Library/phase-a-fbx-walking.png"));
@@ -155,6 +159,11 @@ public static class InspectionStationCheck
             station.Interact();
             Check(station.CurrentView == InspectionStation.View.Terminal && station.OpenBox == box &&
                 station.Result == null, id + " terminal opened");
+            if (review)
+            {
+                station.StartReview();
+                Check(station.CurrentView == InspectionStation.View.Terminal, id + " review requires successful diagnosis");
+            }
             station.RunReplay();
             if (scenario)
             {
@@ -189,7 +198,12 @@ public static class InspectionStationCheck
                 while (station.Result == null && Time.realtimeSinceStartupAsDouble < timeout) yield return null;
                 Check(station.Result != null && station.Result == bogie.FindCaseByPosition(id), id + " replay result");
             }
-            if (!Application.isBatchMode && id == (scenario ? "2L" : "1L"))
+            if (review && (id == "1L" || id == "2L"))
+            {
+                var exercise = ReviewAt(station, player, box);
+                while (exercise.MoveNext()) yield return exercise.Current;
+            }
+            if (!review && !Application.isBatchMode && id == (scenario ? "2L" : "1L"))
             {
                 yield return null;
                 ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, scenario ? "../Library/phase-c-terminal.png" : "../Library/phase-a-fbx-terminal.png"));
@@ -198,6 +212,21 @@ public static class InspectionStationCheck
             station.Resume();
             Check(station.OpenBox == null && station.Result == null && station.LiveResult == null &&
                 station.DiagnosisError == null, id + " terminal closed");
+        }
+        if (review)
+        {
+            using (var preview = new BearingReviewView(boxes["2L"]))
+            {
+                foreach (var mapping in new[] { ("outer_damage", "Outer"), ("inner_damage", "Inner"),
+                    ("roller_damage", "Roller_0"), ("normal", (string)null) })
+                {
+                    preview.Apply(new ReviewSnapshot { state = "truth_revealed", evidence_key = mapping.Item1 }, -1);
+                    Check(preview.EvidenceRenderer?.name == mapping.Item2, "FBX evidence target " + mapping.Item1);
+                    if (mapping.Item1 == "roller_damage")
+                        Check(preview.EvidenceRenderer.transform.parent.Find("Roller") != null,
+                            "FBX reference roller moves with the other rolling elements");
+                }
+            }
         }
         double elapsed = Time.realtimeSinceStartupAsDouble - start;
         Camera.onPostRender -= countRender;
@@ -219,6 +248,69 @@ public static class InspectionStationCheck
         Check(Object.FindObjectsOfType<CharacterController>().Length == 1 &&
             Vector3.Distance(player.transform.position, origin) < 0.01f, "re-enter at spawn without duplicate rig");
         station.ReturnToMenu();
+    }
+
+    static IEnumerator ReviewAt(InspectionStation station, InspectionPlayer player, AxleBoxPart box)
+    {
+        var id = box.position;
+        var diagnosis = station.LiveResult;
+        var review = station.Review;
+        station.StartReview();
+        while (review.IsBusy) yield return null;
+        Check(review.Snapshot?.state == "not_started" && review.EvidenceRenderer == null &&
+            string.IsNullOrEmpty(review.Snapshot.label_true), id + " opens intact review without truth: " + review.Error);
+        review.SubmitFinding("normal");
+        Check(!review.IsBusy && !review.Snapshot.Revealed, id + " cannot submit before steps");
+
+        foreach (var step in new[] { "open_cover", "expose_bearing", "inspect_inner", "inspect_outer",
+            "inspect_rollers", "inspect_cage", "record_evidence" })
+        {
+            review.PerformStep(step);
+            while (review.IsBusy) yield return null;
+            Check(review.Snapshot.HasStep(step) && review.EvidenceRenderer == null &&
+                string.IsNullOrEmpty(review.Snapshot.label_true), id + " recorded " + step + " with truth hidden");
+            if (id == "2L" && step == "inspect_inner")
+            {
+                station.CloseReview();
+                station.Resume();
+                AimAt(player, box);
+                station.Interact();
+                Check(station.LiveResult == diagnosis, id + " keeps diagnosis on reopening box");
+                station.StartReview();
+                while (review.IsBusy) yield return null;
+                Check(review.Snapshot.HasStep(step), id + " resumes recorded inspection steps");
+            }
+            if (!Application.isBatchMode && id == "2L" && step == "inspect_cage")
+            {
+                yield return null;
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-d-inspection.png"));
+                yield return null;
+            }
+        }
+
+        string finding = id == "2L" ? "outer" : "normal";
+        review.SubmitFinding(finding);
+        while (review.IsBusy) yield return null;
+        var result = review.Snapshot;
+        Check(result.Revealed && result.operator_correct && result.operator_finding == finding &&
+            result.label_true == finding && result.diagnosis.request_id == diagnosis.request_id &&
+            result.diagnosis.label_pred == diagnosis.label_pred, id + " reveals truth after operator submission: " + review.Error);
+        if (finding == "normal")
+            Check(review.EvidenceRenderer == null, id + " normal has no damage overlay");
+        else
+            Check(review.EvidenceRenderer?.name == "Outer", id + " highlights the FBX outer ring");
+        review.FinalizeFinding(finding);
+        while (review.IsBusy) yield return null;
+        Check(review.Snapshot.final_finding == finding && review.Snapshot.operator_finding == finding &&
+            station.LiveResult == diagnosis, id + " stores model, operator and final independently");
+        if (!Application.isBatchMode && id == "2L")
+        {
+            yield return null;
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-d-review.png"));
+            yield return null;
+        }
+        station.CloseReview();
+        Check(station.CurrentView == InspectionStation.View.Terminal && !review.IsOpen, id + " closes review preview");
     }
 
     static void AimAt(InspectionPlayer player, AxleBoxPart box)

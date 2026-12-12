@@ -17,6 +17,7 @@ from scenario.sessions import ScenarioError, ScenarioSessions
 
 PORT = 8001
 MAX_BODY = 4096
+REVIEW_ROUTES = {f"/api/v1/review/{action}": action for action in ("start", "step", "reveal", "finalize")}
 POLICY_VERSION = "diagnosis-only-v1"
 LOG = logging.getLogger("inspection")
 
@@ -51,7 +52,8 @@ class ScenarioHandler(BaseHTTPRequestHandler):
         self.send_json(404, {"error_code": "not_found", "message": "接口不存在"})
 
     def do_POST(self):
-        if self.path not in ("/api/v1/scenarios", "/api/v1/diagnose"):
+        action = REVIEW_ROUTES.get(self.path)
+        if action is None and self.path not in ("/api/v1/scenarios", "/api/v1/diagnose"):
             return self.send_json(404, {"error_code": "not_found", "message": "接口不存在"})
         try:
             try:
@@ -62,6 +64,8 @@ class ScenarioHandler(BaseHTTPRequestHandler):
                 raise ScenarioError("invalid_json", "请求需要有效的 UTF-8 JSON") from exc
             if self.path == "/api/v1/scenarios":
                 status, response = 201, self.server.sessions.create(payload).public()
+            elif action:
+                status, response = 200, self.server.sessions.review(action, payload)
             else:
                 status, response = 200, self.server.diagnose(payload)
         except (ScenarioError, WaveformError) as exc:
@@ -139,6 +143,7 @@ class ScenarioHTTPServer(ThreadingHTTPServer):
             "case_library_version": self.sessions.registry.version,
             "policy_version": POLICY_VERSION,
         }
+        self.sessions.record_diagnosis(session_id, position, response)
         LOG.info("diagnosis %s", json.dumps({
             **response, "case_id": slot.case.case_id, "wave_sha256": slot.case.wave_sha256,
             "model_sha256": self.inference.model_sha256,
