@@ -13,11 +13,12 @@ from model.input_spec import PREPROCESS_VERSION
 
 from scenario.registry import load_registry
 from scenario.sessions import ScenarioError, ScenarioSessions
+from scenario.signal_view import build_signal_view
 
 
 PORT = 8001
 MAX_BODY = 4096
-REVIEW_ROUTES = {f"/api/v1/review/{action}": action for action in ("start", "step", "reveal", "finalize")}
+REVIEW_ROUTES = {f"/api/v1/review/{action}": action for action in ("start", "step", "reveal", "finalize", "signal")}
 POLICY_VERSION = "diagnosis-only-v1"
 LOG = logging.getLogger("inspection")
 
@@ -64,6 +65,10 @@ class ScenarioHandler(BaseHTTPRequestHandler):
                 raise ScenarioError("invalid_json", "请求需要有效的 UTF-8 JSON") from exc
             if self.path == "/api/v1/scenarios":
                 status, response = 201, self.server.sessions.create(payload).public()
+            elif action == "signal":
+                case = self.server.sessions.review_signal_case(payload)
+                status, response = 200, build_signal_view(case, payload["part"])
+                response.update(position=payload["position"], inspection_id=payload["inspection_id"])
             elif action:
                 status, response = 200, self.server.sessions.review(action, payload)
             else:

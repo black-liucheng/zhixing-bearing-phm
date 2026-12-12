@@ -8,6 +8,7 @@ from threading import Lock
 from .errors import ScenarioError
 from .registry import Case, LABELS, POSITIONS, Registry
 from .reviews import Review
+from .signal_view import REFERENCES
 
 
 MODES = ("balanced", "random", "fixed_demo")
@@ -141,6 +142,22 @@ class ScenarioSessions:
             else:
                 review.finalize(payload["final_finding"])
             return review.response(slot)
+
+    def review_signal_case(self, payload):
+        if not isinstance(payload, dict) or payload.keys() != {"session_id", "position", "inspection_id", "part"}:
+            raise ScenarioError("invalid_request", "图谱请求需要场次、轴箱、拆检编号和零件")
+        part = payload["part"]
+        if not isinstance(part, str) or part not in REFERENCES:
+            raise ScenarioError("invalid_part", "请选择可用的轴承分件")
+        position = payload["position"]
+        with self._lock:
+            session, slot = self._resolve(payload["session_id"], position)
+            review = session.reviews.get(position)
+            if review is None or payload["inspection_id"] != review.inspection_id:
+                raise ScenarioError("inspection_not_found", "当前轴箱没有匹配的拆检记录", 404)
+            if f"inspect_{part}" not in review.steps_completed:
+                raise ScenarioError("review_part_required", "请先选择并查看这个零件", 409)
+            return slot.case
 
     def _assign(self, mode: str, seed: int):
         rng = random.Random(seed)

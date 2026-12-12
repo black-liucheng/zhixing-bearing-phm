@@ -24,7 +24,7 @@
 
 成功返回 HTTP 201。顶层字段为 `session_id`、`mode`、`seed`、`case_library_version`、`slots`。每个位置只提供 `position`、`sample_token`、`data_status`、`source_type`、`synthetic`、`sampling_rate`。案例库版本包含案例摘要，场次 ID 和样本令牌每局各自生成。
 
-波形路径、案例 ID、真实类别、故障部件、复核证据和来源细节由服务端管理。真实类别、故障部件及复核证据在提交人工判断后才返回。会话位于内存，保留最近 256 局，重启后清空。旧 Web 回放服务仍使用自己的接口和端口。教学模式的真值隔离覆盖服务端场次 API 和 Unity 的场次入口。固定演示配置及原始训练资料本身可由有本地文件权限的人员查看。
+波形路径、案例 ID、真实类别、故障部件、复核证据和来源细节由服务端管理。真实类别、故障部件和正式复核证据在提交人工判断后返回。已检查零件可先收到其仿真外观线索。会话位于内存，保留最近 256 局，重启后清空。旧 Web 回放服务仍使用自己的接口和端口。教学模式的真值隔离覆盖服务端场次 API 和 Unity 的场次入口。固定演示配置及原始训练资料本身可由有本地文件权限的人员查看。
 
 | 状态码 | 含义 |
 |---|---|
@@ -74,6 +74,12 @@ HTTP 200 响应包含 `request_id`、`session_id`、`position`、`sample_token`�
 
 步骤是 `open_cover`、`expose_bearing`、`inspect_outer`、`inspect_inner`、`inspect_rollers`、`inspect_cage`、`record_evidence`。状态顺序为 `not_started` → `cover_opened` → `bearing_exposed` → `component_inspection` → `evidence_recorded` → `review_submitted` → `truth_revealed`。最后两次状态写入在同一个请求中完成。
 
-成功响应为 HTTP 200，包含 `inspection_id`、`position`、`sample_token`、`review_version`、`state`、`required_steps`、`steps_completed` 及原 `diagnosis`。只有揭示后才返回 `label_true`、`fault_part`、`evidence_key`、`evidence_kind`、`source_type`、`operator_finding`、`operator_correct` 和 `final_finding`。其中 `evidence_kind` 为 `simulated_label_mapping`，`final_finding` 在保存前为 null。两种人工结论都可选 CNN 四类或 `unknown`。保持架可以观察，分类仍为现有四类。
+成功响应为 HTTP 200，包含 `inspection_id`、`position`、`sample_token`、`review_version`、`state`、`required_steps`、`steps_completed`、`observations` 及原 `diagnosis`。观察字段从 `simulated-review-v2` 起提供。每项为已检查零件的 `step` 和仿真外观 `surface`。只有揭示后才返回 `label_true`、`fault_part`、`evidence_key`、`evidence_kind`、`source_type`、`operator_finding`、`operator_correct` 和 `final_finding`。其中 `evidence_kind` 为 `simulated_label_mapping`，`final_finding` 在保存前为 null。两种人工结论都可选 CNN 四类或 `unknown`。保持架可以观察，分类仍为现有四类。
 
 跳步、缺少诊断和试图改写已提交的判断返回 409。错误轴箱或拆检编号返回 404。相同提交可安全重试。进度、原判断与最终结论随场次保存在内存中，服务会记录各次状态变化。
+
+### 分件图谱
+
+`POST /api/v1/review/signal` 接收 `session_id`、`position`、`inspection_id` 和 `part`。零件接受 `outer`、`inner`、`rollers`、`cage`，且对应查看步骤已记录。响应版本为 `cwru-review-signal-v1`，以本轴箱登记波形的最新 1024 点计算 STFT 与包络谱。返回采样率、转速、来源、时频坐标、按频率行排列的强度，以及包络谱频率和相对幅值。包络谱 `resolution_hz` 是 FFT 原始频点间距。
+
+同一轴箱的各分件图谱共用同一驱动端信号。选中分件时，标记从 CWRU 驱动端 6205-2RS 参数表取得对应倍频，并按该案例的转速换算成 Hz。图中虚线为频率参考。图谱响应无场次答案、仿真线索或案例文件路径。 [CWRU 轴承与故障倍频](https://engineering.case.edu/bearingdatacenter/bearing-information)

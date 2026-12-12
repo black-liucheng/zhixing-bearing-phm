@@ -215,17 +215,53 @@ public static class InspectionStationCheck
         }
         if (review)
         {
-            using (var preview = new BearingReviewView(boxes["2L"]))
+            foreach (var mapping in new[] {
+                ("outer_damage", "Outer", "inspect_outer", "local_pits", 1f),
+                ("inner_damage", "Inner", "inspect_inner", "surface_line", 2f),
+                ("roller_damage", "Roller_0", "inspect_rollers", "scored_surface", 3f),
+                ("normal", (string)null, "", "", 0f) })
             {
-                foreach (var mapping in new[] { ("outer_damage", "Outer"), ("inner_damage", "Inner"),
-                    ("roller_damage", "Roller_0"), ("normal", (string)null) })
+                using (var preview = new BearingReviewView(boxes["2L"]))
                 {
-                    preview.Apply(new ReviewSnapshot { state = "truth_revealed", evidence_key = mapping.Item1 }, -1);
+                    var observations = mapping.Item5 == 0 ? Array.Empty<ReviewObservation>() :
+                        new[] { new ReviewObservation { step = mapping.Item3, surface = mapping.Item4 } };
+                    preview.Apply(new ReviewSnapshot { state = "truth_revealed", evidence_key = mapping.Item1,
+                        observations = observations }, -1);
                     Check(preview.EvidenceRenderer?.name == mapping.Item2, "FBX evidence target " + mapping.Item1);
+                    if (mapping.Item5 > 0)
+                    {
+                        var material = preview.EvidenceRenderer.sharedMaterial;
+                        Check(material.shader.name == "Zhixing/Review Bearing Surface" &&
+                            material.GetFloat("_Mode") == mapping.Item5, "individual surface style " + mapping.Item1);
+                    }
+                    if (mapping.Item1 == "outer_damage")
+                    {
+                        var ring = preview.EvidenceRenderer.transform;
+                        var before = ring.position;
+                        var angle = ring.rotation;
+                        preview.Focus(0);
+                        Check(preview.IsFocused, "focus isolates selected review part");
+                        preview.MovePart(0, new Vector2(0.08f, 0.05f));
+                        Check(Vector3.Distance(before, ring.position) > 0.03f, "drag moves selected ring");
+                        preview.RotatePart(0, new Vector2(35, 20));
+                        Check(Quaternion.Angle(angle, ring.rotation) > 10, "rotate changes selected ring pose");
+                        var camera = GameObject.Find("Disassembly preview/Review close-up")?.GetComponent<Camera>();
+                        if (camera != null)
+                        {
+                            var size = camera.orthographicSize;
+                            preview.AdjustZoom(-2);
+                            Check(camera.orthographicSize < size, "scroll zooms the review image");
+                        }
+                        preview.Focus(-1);
+                        preview.ResetView();
+                        Check(Vector3.Distance(before, ring.position) < 0.001f && Quaternion.Angle(angle, ring.rotation) < 0.1f,
+                            "reset restores ring pose");
+                    }
                     if (mapping.Item1 == "roller_damage")
                         Check(preview.EvidenceRenderer.transform.parent.Find("Roller") != null,
                             "FBX reference roller moves with the other rolling elements");
                 }
+                yield return null;
             }
         }
         double elapsed = Time.realtimeSinceStartupAsDouble - start;
@@ -283,9 +319,54 @@ public static class InspectionStationCheck
             if (!Application.isBatchMode && id == "2L" && step == "inspect_cage")
             {
                 yield return null;
-                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-d-inspection.png"));
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-d2-inspection.png"));
                 yield return null;
             }
+        }
+
+        if (id == "2L")
+        {
+            Check(review.Snapshot.observations.Single(item => item.step == "inspect_outer").surface == "local_pits" &&
+                review.Snapshot.observations.Single(item => item.step == "inspect_inner").surface == "even_surface",
+                "2L simulated surface observations precede truth reveal");
+            review.SelectPart(0);
+            review.ShowTool(1);
+            double timeout = Time.realtimeSinceStartupAsDouble + 8;
+            while (review.CurrentSignal == null && Time.realtimeSinceStartupAsDouble < timeout) yield return null;
+            var outer = review.CurrentSignal;
+            Check(outer != null && outer.reference_code == "BPFO" && Mathf.Abs(outer.reference_hz - 104.56f) < 0.02f &&
+                outer.synthetic && outer.input_samples == 1024 && outer.stft_colors.Length == outer.time_ms.Length * outer.frequency_hz.Length,
+                "2L outer analysis uses the current waveform");
+            if (!Application.isBatchMode)
+            {
+                yield return null;
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-d2-spectrogram.png"));
+                yield return null;
+            }
+            review.ShowTool(2);
+            if (!Application.isBatchMode)
+            {
+                yield return null;
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-d2-envelope.png"));
+                yield return null;
+            }
+            review.SelectPart(1);
+            timeout = Time.realtimeSinceStartupAsDouble + 8;
+            while (review.CurrentSignal == null && Time.realtimeSinceStartupAsDouble < timeout) yield return null;
+            var inner = review.CurrentSignal;
+            Check(inner != null && inner.reference_code == "BPFI" && inner.stft_colors.SequenceEqual(outer.stft_colors),
+                "part reference changes while sensor data stays the same");
+            review.SelectPart(0);
+            review.ShowTool(0);
+        }
+
+        if (!Application.isBatchMode && id == "2L")
+        {
+            review.ToggleFocus();
+            yield return null;
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-d2-focus.png"));
+            yield return null;
+            review.ToggleFocus();
         }
 
         string finding = id == "2L" ? "outer" : "normal";
@@ -306,7 +387,7 @@ public static class InspectionStationCheck
         if (!Application.isBatchMode && id == "2L")
         {
             yield return null;
-            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-d-review.png"));
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-d2-review.png"));
             yield return null;
         }
         station.CloseReview();

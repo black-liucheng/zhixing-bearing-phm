@@ -219,6 +219,45 @@ class LiveDiagnosisTests(unittest.TestCase):
                 self.assertFalse(result["operator_correct"])
                 self.assertEqual(expected[result["label_true"]], (result["evidence_key"], result["fault_part"]))
 
+    def test_review_charts_use_session_waveform_and_only_return_observed_surface_cues(self):
+        with running_server(self.registry, inference=self.inference) as server:
+            query, _ = self.create_request(server, "2L")
+            self.assertEqual(200, request(server, "diagnose", query)[0])
+            _, review = request(server, "review/start", query)
+            details = {**query, "inspection_id": review["inspection_id"]}
+            self.assertEqual([], review["observations"])
+            status, error = request(server, "review/signal", {**details, "part": "outer"})
+            self.assertEqual((409, "review_part_required"), (status, error["error_code"]))
+            for step in ("open_cover", "expose_bearing", "inspect_inner"):
+                self.assertEqual(200, request(server, "review/step", {**details, "step": step})[0])
+            _, review = request(server, "review/step", {**details, "step": "inspect_outer"})
+            self.assertEqual({"inspect_outer": "local_pits", "inspect_inner": "even_surface"},
+                             {cue["step"]: cue["surface"] for cue in review["observations"]})
+            self.assertTrue(PRIVATE_KEYS.isdisjoint(review))
+
+            _, case_chart = request(server, "review/signal", {**details, "part": "outer"})
+            _, inner_chart = request(server, "review/signal", {**details, "part": "inner"})
+            self.assertEqual(("BPFO", "BPFI"), (case_chart["reference_code"], inner_chart["reference_code"]))
+            self.assertAlmostEqual(1750 / 60 * 3.5848, case_chart["reference_hz"], places=2)
+            self.assertEqual(case_chart["stft_colors"], inner_chart["stft_colors"])
+            self.assertEqual(case_chart["envelope_amplitude"], inner_chart["envelope_amplitude"])
+            self.assertEqual(len(case_chart["time_ms"]) * len(case_chart["frequency_hz"]), len(case_chart["stft_colors"]))
+            self.assertTrue(PRIVATE_KEYS.isdisjoint(case_chart))
+            self.assertTrue(case_chart["synthetic"])
+            self.assertGreater(max(case_chart["envelope_amplitude"]), 0)
+            self.assertEqual(11.72, case_chart["resolution_hz"])
+
+            normal_query = {**query, "position": "1L"}
+            self.assertEqual(200, request(server, "diagnose", normal_query)[0])
+            _, normal = request(server, "review/start", normal_query)
+            normal_details = {**normal_query, "inspection_id": normal["inspection_id"]}
+            for step in ("open_cover", "expose_bearing", "inspect_outer"):
+                _, normal = request(server, "review/step", {**normal_details, "step": step})
+            self.assertEqual([{"step": "inspect_outer", "surface": "even_surface"}], normal["observations"])
+            _, normal_chart = request(server, "review/signal", {**normal_details, "part": "outer"})
+            self.assertNotEqual(case_chart["stft_colors"], normal_chart["stft_colors"])
+            self.assertNotEqual(case_chart["envelope_amplitude"], normal_chart["envelope_amplitude"])
+
     def test_timeout_leaves_health_available_and_does_not_queue_another_job(self):
         release = Event()
         original = self.inference.diagnose

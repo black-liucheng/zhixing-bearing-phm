@@ -71,6 +71,36 @@ namespace Zhixing.Workshop
     }
 
     [Serializable]
+    public class ReviewObservation
+    {
+        public string step;
+        public string surface;
+    }
+
+    [Serializable]
+    public class ReviewSignal
+    {
+        public string signal_version;
+        public string position;
+        public string inspection_id;
+        public string part;
+        public string source_type;
+        public bool synthetic;
+        public int sampling_rate;
+        public int input_samples;
+        public int rpm;
+        public string reference_code;
+        public float reference_hz;
+        public float[] time_ms;
+        public float[] frequency_hz;
+        public int[] stft_colors;
+        public int min_db;
+        public float[] envelope_hz;
+        public float[] envelope_amplitude;
+        public float resolution_hz;
+    }
+
+    [Serializable]
     public class ReviewSnapshot
     {
         public string inspection_id;
@@ -81,6 +111,7 @@ namespace Zhixing.Workshop
         public string[] required_steps;
         public string[] steps_completed;
         public ReviewDiagnosis diagnosis;
+        public ReviewObservation[] observations;
         public string label_true;
         public string fault_part;
         public string evidence_kind;
@@ -144,6 +175,13 @@ namespace Zhixing.Workshop
         }
 
         [Serializable]
+        class SignalRequest : ReviewRequest
+        {
+            public string inspection_id;
+            public string part;
+        }
+
+        [Serializable]
         class ErrorResponse
         {
             public string error_code;
@@ -194,12 +232,30 @@ namespace Zhixing.Workshop
             return PostReview("finalize", slot, payload, ready, failed);
         }
 
+        public static IEnumerator ReadReviewSignal(ScenarioSession session, ScenarioSlot slot, ReviewSnapshot snapshot,
+            string part, Action<ReviewSignal> ready, Action<string> failed)
+        {
+            var payload = new SignalRequest { session_id = session.session_id, position = slot.position,
+                inspection_id = snapshot.inspection_id, part = part };
+            return Post<ReviewSignal>("review/signal", payload, 5,
+                data => data != null && data.signal_version == "cwru-review-signal-v1"
+                    && data.position == slot.position && data.inspection_id == snapshot.inspection_id
+                    && data.part == part && data.source_type == slot.source_type && data.synthetic == slot.synthetic
+                    && data.sampling_rate == slot.sampling_rate && data.reference_hz > 0
+                    && data.time_ms?.Length > 1 && data.time_ms.Length <= 128
+                    && data.frequency_hz?.Length > 1 && data.frequency_hz.Length <= 256
+                    && data.stft_colors?.Length == data.time_ms.Length * data.frequency_hz.Length
+                    && data.envelope_hz?.Length > 1 && data.envelope_hz.Length <= 512
+                    && data.envelope_amplitude?.Length == data.envelope_hz.Length,
+                ready, failed);
+        }
+
         static IEnumerator PostReview(string action, ScenarioSlot slot, ReviewRequest payload,
             Action<ReviewSnapshot> ready, Action<string> failed)
         {
             return Post<ReviewSnapshot>("review/" + action, payload, 5, review =>
                 review != null && review.position == slot.position && review.sample_token == slot.sample_token &&
-                review.review_version == "simulated-review-v1" && !string.IsNullOrEmpty(review.inspection_id) &&
+                review.review_version == "simulated-review-v2" && !string.IsNullOrEmpty(review.inspection_id) &&
                 review.diagnosis != null && review.required_steps?.Length == 7 && review.steps_completed != null &&
                 (review.Revealed
                     ? review.evidence_kind == "simulated_label_mapping" && review.source_type == slot.source_type
@@ -234,7 +290,7 @@ namespace Zhixing.Workshop
                 var response = Parse<T>(request.downloadHandler.text);
                 if (!isValid(response))
                 {
-                    failed("本机服务返回的数据格式有误");
+                    failed("本机服务返回的数据格式有误，请确认已重启本版本的场次服务");
                     yield break;
                 }
                 ready(response);

@@ -1,4 +1,4 @@
-﻿"""Record each physical inspection step before making simulated evidence public."""
+"""Record each physical inspection step before making simulated evidence public."""
 from dataclasses import dataclass, field
 import logging
 from uuid import uuid4
@@ -7,8 +7,13 @@ from model.input_spec import LABELS
 from .errors import ScenarioError
 
 
-REVIEW_VERSION = "simulated-review-v1"
+REVIEW_VERSION = "simulated-review-v2"
 COMPONENT_STEPS = ("inspect_outer", "inspect_inner", "inspect_rollers", "inspect_cage")
+SURFACE_CUES = {
+    "outer_damage": ("inspect_outer", "local_pits"),
+    "inner_damage": ("inspect_inner", "surface_line"),
+    "roller_damage": ("inspect_rollers", "scored_surface"),
+}
 REQUIRED_STEPS = ("open_cover", "expose_bearing", *COMPONENT_STEPS, "record_evidence")
 FINDINGS = (*LABELS, "unknown")
 LOG = logging.getLogger("inspection")
@@ -76,7 +81,12 @@ class Review:
         self.change(self.state, "final_finding=" + finding)
 
     def response(self, slot):
+        affected_step, cue = SURFACE_CUES.get(slot.evidence_key, (None, "even_surface"))
         result = {
+            "observations": [
+                {"step": step, "surface": cue if step == affected_step else "even_surface"}
+                for step in COMPONENT_STEPS if step in self.steps_completed
+            ],
             "inspection_id": self.inspection_id,
             "position": self.position,
             "sample_token": slot.sample_token,

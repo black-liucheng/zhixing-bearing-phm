@@ -1,4 +1,4 @@
-﻿"""Shared CNN loading and prediction for the online service and the CLI."""
+"""Shared CNN loading and prediction for the online service and the CLI."""
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -44,6 +44,29 @@ def predict_with_model(model, x):
     return LABELS[winner], float(probabilities[winner]), dict(zip(LABELS, map(float, probabilities)))
 
 
+def read_registered_wave(case):
+    import numpy as np
+
+    if case.sampling_rate != SAMPLE_RATE:
+        raise WaveformError("invalid_sampling_rate", f"样本采样率需要为 {SAMPLE_RATE} Hz", 422)
+    try:
+        # Use the registered file. Only a matching snapshot may reach the model.
+        raw = case.wave_path.read_bytes()
+    except FileNotFoundError as exc:
+        raise WaveformError("wave_missing", "场次波形文件缺失", 404) from exc
+    except OSError as exc:
+        raise WaveformError("wave_unavailable", "场次波形无法读取", 503) from exc
+    if sha256(raw).hexdigest() != case.wave_sha256:
+        raise WaveformError("wave_changed", "场次波形已更改，请重启服务并创建新场次", 409)
+    try:
+        x = np.loadtxt(BytesIO(raw), delimiter=",", dtype=np.float32, encoding="utf-8-sig")
+    except ValueError as exc:
+        raise WaveformError("invalid_wave", "波形数据格式不正确", 422) from exc
+    if x.ndim != 1 or len(x) < WINDOW_SIZE or not np.isfinite(x).all():
+        raise WaveformError("invalid_wave", "波形需要包含足够的有限数值", 422)
+    return x
+
+
 class InferenceService:
     """Keep the verified checkpoint resident for the lifetime of the HTTP service."""
 
@@ -56,7 +79,6 @@ class InferenceService:
         self.model_sha256 = sha256(weights).hexdigest()
         self.model_version = "bearing-cnn-v1-" + self.model_sha256[:16]
         self.model = load_model_once(BytesIO(weights))
-        self._np = np
         self._features = features
         self._rpm_by_load = RPM_BY_LOAD
 
@@ -65,24 +87,7 @@ class InferenceService:
         predict_with_model(self.model, np.zeros(WINDOW_SIZE, dtype=np.float32))
 
     def diagnose(self, case):
-        if case.sampling_rate != SAMPLE_RATE:
-            raise WaveformError("invalid_sampling_rate", f"样本采样率需要为 {SAMPLE_RATE} Hz", 422)
-        try:
-            # Use the registered file. Only a matching snapshot may reach the model.
-            raw = case.wave_path.read_bytes()
-        except FileNotFoundError as exc:
-            raise WaveformError("wave_missing", "场次波形文件缺失", 404) from exc
-        except OSError as exc:
-            raise WaveformError("wave_unavailable", "场次波形无法读取", 503) from exc
-        if sha256(raw).hexdigest() != case.wave_sha256:
-            raise WaveformError("wave_changed", "场次波形已更改，请重启服务并创建新场次", 409)
-        np = self._np
-        try:
-            x = np.loadtxt(BytesIO(raw), delimiter=",", dtype=np.float32, encoding="utf-8-sig")
-        except ValueError as exc:
-            raise WaveformError("invalid_wave", "波形数据格式不正确", 422) from exc
-        if x.ndim != 1 or len(x) < WINDOW_SIZE or not np.isfinite(x).all():
-            raise WaveformError("invalid_wave", "波形需要包含足够的有限数值", 422)
+        x = read_registered_wave(case)
 
         started = perf_counter()
         label, confidence, probs = predict_with_model(self.model, x)

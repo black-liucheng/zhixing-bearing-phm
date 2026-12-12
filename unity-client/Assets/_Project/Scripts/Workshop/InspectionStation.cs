@@ -293,8 +293,8 @@ namespace Zhixing.Workshop
             }
             else
             {
-                float panelWidth = CurrentView == View.Review ? 780 : 410;
-                float panelHeight = CurrentView == View.Review ? 428 :
+                float panelWidth = CurrentView == View.Review ? Mathf.Min(width - 24, 1008) : 410;
+                float panelHeight = CurrentView == View.Review ? Mathf.Min(height - 20, 520) :
                     Session != null && CurrentView == View.Terminal ? 404 : 316;
                 var panel = new Rect((width - panelWidth) / 2, (height - panelHeight) / 2, panelWidth, panelHeight);
                 var tint = GUI.color;
@@ -308,7 +308,7 @@ namespace Zhixing.Workshop
                         alignment = TextAnchor.MiddleLeft, normal = { textColor = Color.white } };
                 GUILayout.BeginArea(new Rect(panel.x + 18, panel.y + 12, panel.width - 36, panel.height - 24));
                 if (CurrentView == View.Terminal) DrawTerminal();
-                else if (CurrentView == View.Review) Review.Draw(panelText, CloseReview);
+                else if (CurrentView == View.Review) Review.Draw(panelText, CloseReview, panel.width - 36, panel.height - 24);
                 else DrawPause();
                 GUILayout.EndArea();
             }
