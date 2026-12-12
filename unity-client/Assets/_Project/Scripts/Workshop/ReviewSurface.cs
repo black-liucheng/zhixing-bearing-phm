@@ -9,7 +9,7 @@ namespace Zhixing.Workshop
         readonly Material material;
         public Renderer Renderer { get; }
 
-        public ReviewSurface(Renderer renderer, string cue, float side)
+        public ReviewSurface(Renderer renderer, float side)
         {
             Renderer = renderer;
             var shader = Resources.Load<Shader>("ReviewBearingSurface");
@@ -17,20 +17,29 @@ namespace Zhixing.Workshop
             var axial = renderer.transform.InverseTransformDirection(Vector3.right * side);
             var up = renderer.transform.InverseTransformDirection(Vector3.up);
             var cross = renderer.transform.InverseTransformDirection(Vector3.forward);
-            material = new Material(shader) { name = "Simulated inspection surface" };
-            material.color = renderer.sharedMaterial.color;
+            material = new Material(shader) { name = "Inspection steel" };
             material.SetVector("_Axis", axial);
             material.SetVector("_RadialU", up);
             material.SetVector("_RadialV", cross);
             material.SetVector("_Center", bounds.center);
             material.SetVector("_Radii", new Vector4(HalfSize(bounds, axial), HalfSize(bounds, up), HalfSize(bounds, cross), 0));
-            material.SetFloat("_Mode", cue == "local_pits" ? 1 : cue == "surface_line" ? 2 : 3);
             renderer.sharedMaterial = material;
+        }
+
+        public bool ApplyDamage(string cue)
+        {
+            if (material.GetFloat("_Mode") != 0) return false;
+            switch (cue)
+            {
+                case "local_pits": material.SetFloat("_Mode", 1); return true;
+                case "surface_line": material.SetFloat("_Mode", 2); return true;
+                case "scored_surface": material.SetFloat("_Mode", 3); return true;
+                default: return false;
+            }
         }
 
         public void Update(bool selected, bool confirmed)
         {
-            Renderer.SetPropertyBlock(null);
             material.SetFloat("_Selection", selected ? 1 : 0);
             material.SetFloat("_Confirmed", confirmed ? 1 : 0);
         }

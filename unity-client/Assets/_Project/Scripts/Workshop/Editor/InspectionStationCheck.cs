@@ -137,17 +137,7 @@ public static class InspectionStationCheck
         foreach (var id in new[] { "1L", "2L", "2R", "1R" })
         {
             var box = boxes[id];
-            var housing = box.bodyRenderer.bounds.center;
-            float side = Mathf.Sign(housing.x - barrier.center.x);
-            var goal = new Vector3((side < 0 ? barrier.min.x : barrier.max.x) + side * 0.95f, 0, housing.z);
-            if (side != Mathf.Sign(player.transform.position.x - barrier.center.x))
-            {
-                float aisle = barrier.min.z - 0.9f;
-                WalkTo(player, new Vector3(player.transform.position.x, 0, aisle));
-                WalkTo(player, new Vector3(goal.x, 0, aisle));
-            }
-            WalkTo(player, goal);
-            AimAt(player, box);
+            ApproachBox(player, box, barrier);
             Check(player.Aim() == box, id + " centre ray");
             if (!review && !Application.isBatchMode && id == "1L")
             {
@@ -233,6 +223,7 @@ public static class InspectionStationCheck
                         var material = preview.EvidenceRenderer.sharedMaterial;
                         Check(material.shader.name == "Zhixing/Review Bearing Surface" &&
                             material.GetFloat("_Mode") == mapping.Item5, "individual surface style " + mapping.Item1);
+                        CheckSurfacePixels(preview, (int)mapping.Item5 - 1, mapping.Item1);
                     }
                     if (mapping.Item1 == "outer_damage")
                     {
@@ -258,11 +249,24 @@ public static class InspectionStationCheck
                             "reset restores ring pose");
                     }
                     if (mapping.Item1 == "roller_damage")
+                    {
                         Check(preview.EvidenceRenderer.transform.parent.Find("Roller") != null,
                             "FBX reference roller moves with the other rolling elements");
+                        preview.Focus(2);
+                        Check(preview.IsRollerFocused && preview.RollerCount > 1 && !preview.EvidenceRenderer.forceRenderingOff,
+                            "roller close-up opens on the first roller");
+                        preview.ChangeRoller(1);
+                        Check(preview.RollerIndex == 1 && preview.EvidenceRenderer.forceRenderingOff,
+                            "roller navigation isolates the next roller");
+                        preview.ChangeRoller(-1);
+                        Check(preview.RollerIndex == 0 && !preview.EvidenceRenderer.forceRenderingOff,
+                            "roller navigation returns to the first roller");
+                    }
                 }
                 yield return null;
             }
+            var surfaceSession = InspectAllSurfaces(station, player, boxes, barrier);
+            while (surfaceSession.MoveNext()) yield return surfaceSession.Current;
         }
         double elapsed = Time.realtimeSinceStartupAsDouble - start;
         Camera.onPostRender -= countRender;
@@ -284,6 +288,85 @@ public static class InspectionStationCheck
         Check(Object.FindObjectsOfType<CharacterController>().Length == 1 &&
             Vector3.Distance(player.transform.position, origin) < 0.01f, "re-enter at spawn without duplicate rig");
         station.ReturnToMenu();
+    }
+
+    static IEnumerator InspectAllSurfaces(InspectionStation station, InspectionPlayer player,
+        System.Collections.Generic.Dictionary<string, AxleBoxPart> boxes, Bounds barrier)
+    {
+        station.ReturnToMenu();
+        station.StartScenario("balanced", "20261211");
+        while (station.IsCreatingScenario) yield return null;
+        Check(station.Session != null, "balanced inspection session");
+        foreach (var entry in new[] {
+            (Box: "1R", Part: 1, Step: "inspect_inner", Cue: "surface_line", Capture: "inner"),
+            (Box: "2L", Part: 2, Step: "inspect_rollers", Cue: "scored_surface", Capture: "roller"),
+            (Box: "2R", Part: 0, Step: "inspect_outer", Cue: "local_pits", Capture: "outer") })
+        {
+            ApproachBox(player, boxes[entry.Box], barrier);
+            station.Interact();
+            Check(station.OpenBox == boxes[entry.Box], "balanced terminal " + entry.Box);
+            station.RunLiveDiagnosis();
+            while (station.IsDiagnosing) yield return null;
+            Check(station.LiveResult != null, "balanced diagnosis " + entry.Box);
+            station.StartReview();
+            var review = station.Review;
+            while (review.IsBusy) yield return null;
+            foreach (var step in new[] { "open_cover", "expose_bearing" })
+            {
+                review.PerformStep(step);
+                while (review.IsBusy) yield return null;
+            }
+            review.SelectPart(entry.Part);
+            while (review.IsBusy) yield return null;
+            Check(!review.Snapshot.Revealed && review.Snapshot.observations.Any(observation =>
+                observation.step == entry.Step && observation.surface == entry.Cue),
+                "balanced " + entry.Box + " observation before submission " + entry.Cue);
+            review.ToggleFocus();
+            if (!Application.isBatchMode)
+            {
+                yield return null;
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath,
+                    "../Library/phase-d3-" + entry.Capture + ".png"));
+                yield return null;
+                yield return null;
+            }
+            station.CloseReview();
+            station.Resume();
+        }
+    }
+
+    static void CheckSurfacePixels(BearingReviewView preview, int part, string cue)
+    {
+        if (!(preview.Image is RenderTexture target)) return;
+        preview.Focus(part);
+        var camera = GameObject.Find("Disassembly preview/Review close-up").GetComponent<Camera>();
+        var material = preview.EvidenceRenderer.sharedMaterial;
+        float mode = material.GetFloat("_Mode");
+        var previousTarget = RenderTexture.active;
+        var pixels = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+        try
+        {
+            var rect = new Rect(0, 0, target.width, target.height);
+            RenderTexture.active = target;
+            pixels.ReadPixels(rect, 0, 0, false);
+            var damaged = pixels.GetPixels32();
+            material.SetFloat("_Mode", 0);
+            camera.Render();
+            RenderTexture.active = target;
+            pixels.ReadPixels(rect, 0, 0, false);
+            var clean = pixels.GetPixels32();
+            int changed = 0;
+            for (int i = 0; i < clean.Length; i++)
+                if (Mathf.Abs(clean[i].r - damaged[i].r) > 22) changed++;
+            Check(changed >= 120, cue + " is visible from the initial close-up (" + changed + " pixels)");
+        }
+        finally
+        {
+            material.SetFloat("_Mode", mode);
+            RenderTexture.active = previousTarget;
+            Object.Destroy(pixels);
+            preview.Focus(-1);
+        }
     }
 
     static IEnumerator ReviewAt(InspectionStation station, InspectionPlayer player, AxleBoxPart box)
@@ -402,6 +485,21 @@ public static class InspectionStationCheck
         var pitch = Mathf.DeltaAngle(player.Eye.transform.localEulerAngles.x, rotation.x);
         player.Walk(Vector2.zero, new Vector2(yaw, -pitch) / player.Sensitivity, 0);
         Physics.SyncTransforms();
+    }
+
+    static void ApproachBox(InspectionPlayer player, AxleBoxPart box, Bounds barrier)
+    {
+        var housing = box.bodyRenderer.bounds.center;
+        float side = Mathf.Sign(housing.x - barrier.center.x);
+        var goal = new Vector3((side < 0 ? barrier.min.x : barrier.max.x) + side * 0.95f, 0, housing.z);
+        if (side != Mathf.Sign(player.transform.position.x - barrier.center.x))
+        {
+            float aisle = barrier.min.z - 0.9f;
+            WalkTo(player, new Vector3(player.transform.position.x, 0, aisle));
+            WalkTo(player, new Vector3(goal.x, 0, aisle));
+        }
+        WalkTo(player, goal);
+        AimAt(player, box);
     }
 
     static void WalkTo(InspectionPlayer player, Vector3 goal)

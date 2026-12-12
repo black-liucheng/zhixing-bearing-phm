@@ -29,7 +29,7 @@ namespace Zhixing.Workshop
         BearingReviewView preview;
         int generation, selected = -1, finding = -1, final = -1, tool;
         int dragged = -1, dragButton = -1, dragControl;
-        GUIStyle note, heading, small, card, selectedCard;
+        GUIStyle note, heading, small, progress, card, selectedCard;
 
         public ReviewSnapshot Snapshot { get; private set; }
         public bool IsBusy { get; private set; }
@@ -161,25 +161,27 @@ namespace Zhixing.Workshop
             GUILayout.Label("轴箱拆检台   /   " + slot?.position, heading);
             GUILayout.FlexibleSpace();
             if (Snapshot != null)
-                GUILayout.Label(Snapshot.Revealed ? "已揭示" : $"已查零件 {InspectedCount()} / {Parts.Length}", note);
+                GUILayout.Label(Snapshot.Revealed ? "已揭示" : $"已查零件 {InspectedCount()} / {Parts.Length}",
+                    progress, GUILayout.Width(128), GUILayout.Height(32));
             GUILayout.EndHorizontal();
             var rule = GUILayoutUtility.GetRect(1, 1, GUILayout.ExpandWidth(true));
             Fill(rule, Border);
             GUILayout.Space(9);
 
             float left = Mathf.Clamp(width * 0.57f, 300, width - 274);
+            float right = width - left - 18;
             GUILayout.BeginHorizontal();
             GUILayout.BeginVertical(GUILayout.Width(left));
             DrawBench(left, Mathf.Max(198, height - 182));
             GUILayout.EndVertical();
             GUILayout.Space(18);
 
-            GUILayout.BeginVertical(GUILayout.Width(width - left - 18));
+            GUILayout.BeginVertical(GUILayout.Width(right));
             if (Snapshot != null)
             {
                 var diagnosis = Snapshot.diagnosis;
                 GUILayout.Label("AI 初诊   " + NameOf(diagnosis.label_pred) + "   " + diagnosis.confidence.ToString("P2"), line);
-                if (Exposed) DrawPartSelector();
+                if (Exposed) DrawPartSelector(right);
                 if (Snapshot.Revealed) DrawRevealed(line);
                 else DrawSteps(line);
             }
@@ -198,6 +200,7 @@ namespace Zhixing.Workshop
                 normal = { textColor = Muted } };
             heading = new GUIStyle(line) { fontSize = 22, fixedHeight = 32 };
             small = new GUIStyle(note) { fontSize = 13, wordWrap = false };
+            progress = new GUIStyle(note) { wordWrap = false, alignment = TextAnchor.MiddleRight };
             card = new GUIStyle(GUI.skin.button) { alignment = TextAnchor.MiddleLeft, fontSize = 15,
                 padding = new RectOffset(9, 6, 2, 2) };
             selectedCard = new GUIStyle(card) { normal = { textColor = Accent }, hover = { textColor = Accent } };
@@ -207,7 +210,8 @@ namespace Zhixing.Workshop
         {
             var next = GUILayout.Toolbar(tool, Tools, GUILayout.Height(30));
             if (next != tool) ShowTool(next);
-            var viewport = GUILayoutUtility.GetRect(width, height);
+            bool rollerDetail = tool == 0 && preview?.IsRollerFocused == true;
+            var viewport = GUILayoutUtility.GetRect(width, height - (rollerDetail ? 30 : 0));
             Fill(viewport, new Color32(13, 24, 31, 255));
             if (tool == 0)
             {
@@ -226,6 +230,15 @@ namespace Zhixing.Workshop
                 if (GUILayout.Button("复位视图", GUILayout.Height(28))) preview.ResetView();
                 GUI.enabled = enabled;
                 GUILayout.EndHorizontal();
+                if (rollerDetail)
+                {
+                    GUILayout.BeginHorizontal();
+                    if (GUILayout.Button("上一颗", GUILayout.Height(25))) preview.ChangeRoller(-1);
+                    GUILayout.Label($"滚子 {preview.RollerIndex + 1} / {preview.RollerCount}", small,
+                        GUILayout.Width(92));
+                    if (GUILayout.Button("下一颗", GUILayout.Height(25))) preview.ChangeRoller(1);
+                    GUILayout.EndHorizontal();
+                }
                 if (Exposed) GUILayout.Label("左拖移动  ·  右拖旋转  ·  滚轮缩放", note);
             }
             else
@@ -249,7 +262,7 @@ namespace Zhixing.Workshop
             }
         }
 
-        void DrawPartSelector()
+        void DrawPartSelector(float width)
         {
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !IsBusy;
@@ -260,7 +273,8 @@ namespace Zhixing.Workshop
                 {
                     int i = 2 * row + col;
                     string status = Snapshot.HasStep(Steps[i]) ? "  已查" : "";
-                    if (GUILayout.Button(Parts[i] + status, i == selected ? selectedCard : card, GUILayout.Height(32)))
+                    if (GUILayout.Button(Parts[i] + status, i == selected ? selectedCard : card,
+                        GUILayout.Width((width - 8) / 2), GUILayout.Height(32)))
                         SelectPart(i);
                 }
                 GUILayout.EndHorizontal();
@@ -275,9 +289,9 @@ namespace Zhixing.Workshop
                 string cue;
                 switch (obs.surface)
                 {
-                    case "local_pits": cue = "滚道局部呈现粗糙斑块"; break;
-                    case "surface_line": cue = "边缘可见分叉的细线"; break;
-                    case "scored_surface": cue = "一个滚动体有擦痕，排列略有偏斜"; break;
+                    case "local_pits": cue = "内侧滚道的局部金属呈片状脱落"; break;
+                    case "surface_line": cue = "细裂线穿过端肩，延伸到内孔"; break;
+                    case "scored_surface": cue = "个别滚子端面有弧形擦伤，排列略有偏斜"; break;
                     default: cue = "预览表面均匀"; break;
                 }
                 GUILayout.Label("仿真外观   " + cue, note);

@@ -15,7 +15,9 @@ namespace Zhixing.Workshop
         readonly Vector3[] assembled = new Vector3[4];
         readonly Vector2[] offsets = new Vector2[4];
         readonly Quaternion[] rotation = new Quaternion[4];
-        readonly ReviewSurface[] surfaces = new ReviewSurface[4];
+        readonly ReviewSurface[][] surfaces = new ReviewSurface[3][];
+        readonly float[] detailSizes = new float[4];
+        readonly float[] rollerDetailSizes;
         readonly Vector3 housingPosition, fittingsPosition, away, center;
         readonly float side;
         readonly Camera camera;
@@ -23,11 +25,15 @@ namespace Zhixing.Workshop
         readonly MaterialPropertyBlock tint = new MaterialPropertyBlock();
         bool exposed;
         int focusedPart = -1;
+        int rollerIndex;
         float zoom = 1;
 
         public Texture Image => target;
         public Renderer EvidenceRenderer { get; private set; }
         public bool IsFocused => focusedPart >= 0;
+        public bool IsRollerFocused => focusedPart == 2;
+        public int RollerIndex => rollerIndex;
+        public int RollerCount => renderers[2].Length;
 
         public BearingReviewView(AxleBoxPart source)
         {
@@ -51,7 +57,11 @@ namespace Zhixing.Workshop
                 for (int i = 0; i < groups.Length; i++)
                 {
                     renderers[i] = groups[i].GetComponentsInChildren<Renderer>();
-                    assembled[i] = PartBounds(i).center;
+                    if (i == 2)
+                        Array.Sort(renderers[i], (a, b) => RollerNumber(a).CompareTo(RollerNumber(b)));
+                    var bounds = PartBounds(i);
+                    assembled[i] = bounds.center;
+                    detailSizes[i] = bounds.extents.magnitude * 1.16f;
                     pivots[i] = new GameObject("Review part pivot").transform;
                     pivots[i].SetParent(bearing, false);
                     pivots[i].position = assembled[i];
@@ -59,11 +69,16 @@ namespace Zhixing.Workshop
                     groups[i].SetParent(pivots[i], true);
                     rotation[i] = Quaternion.identity;
                 }
+                rollerDetailSizes = Array.ConvertAll(renderers[2], roller => roller.bounds.extents.magnitude * 1.22f);
                 housingPosition = housing.position;
                 fittingsPosition = fittings.position;
                 side = Mathf.Sign(source.bodyRenderer.bounds.center.x);
                 away = Vector3.right * side * 0.4f;
                 center = assembled[0];
+                for (int part = 0; part < surfaces.Length; part++)
+                {
+                    surfaces[part] = Array.ConvertAll(renderers[part], renderer => new ReviewSurface(renderer, side));
+                }
 
                 if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
                 var cameraObject = new GameObject("Review close-up");
@@ -75,9 +90,8 @@ namespace Zhixing.Workshop
                 camera.orthographic = true;
                 camera.nearClipPlane = 0.025f;
                 camera.farClipPlane = 4f;
-                camera.transform.position = center + new Vector3(side * 1.45f, 0.50f, 0.70f);
-                camera.transform.LookAt(center);
-                target = new RenderTexture(840, 630, 24) { antiAliasing = 2 };
+                AimCamera();
+                target = new RenderTexture(1120, 840, 24) { antiAliasing = 4 };
                 camera.targetTexture = target;
             }
             catch
@@ -119,9 +133,16 @@ namespace Zhixing.Workshop
             for (int i = 0; i < groups.Length; i++)
             {
                 bool chosen = i == selected;
-                foreach (var renderer in renderers[i])
-                    Paint(renderer, chosen ? Selection : (Color?)null);
-                surfaces[i]?.Update(chosen, i == affected);
+                if (i < surfaces.Length)
+                {
+                    foreach (var surface in surfaces[i])
+                        surface.Update(chosen, surface.Renderer == EvidenceRenderer);
+                }
+                else
+                {
+                    foreach (var renderer in renderers[i])
+                        Paint(renderer, chosen ? Selection : (Color?)null);
+                }
             }
             Render();
         }
@@ -130,6 +151,26 @@ namespace Zhixing.Workshop
         {
             if (focusedPart == part) return;
             focusedPart = part;
+            zoom = 1;
+            AimCamera();
+            Render();
+        }
+
+        void AimCamera()
+        {
+            if (camera == null) return;
+            var offset = IsRollerFocused ? new Vector3(side * 1.50f, 0.43f, 0.63f) :
+                new Vector3(side * 1.24f, 0.70f, 0.95f);
+            camera.transform.position = center + offset;
+            camera.transform.LookAt(center);
+        }
+
+        public void ChangeRoller(int direction)
+        {
+            if (!IsRollerFocused) return;
+            rollerIndex = (rollerIndex + direction + RollerCount) % RollerCount;
+            offsets[2] = Vector2.zero;
+            rotation[2] = Quaternion.identity;
             zoom = 1;
             Render();
         }
@@ -177,7 +218,8 @@ namespace Zhixing.Workshop
             for (int i = 0; i < groups.Length; i++)
             {
                 if (!pivots[i].gameObject.activeInHierarchy) continue;
-                if (PartBounds(i).IntersectRay(ray, out float distance) && distance < closest)
+                var bounds = IsRollerFocused && i == 2 ? renderers[2][rollerIndex].bounds : PartBounds(i);
+                if (bounds.IntersectRay(ray, out float distance) && distance < closest)
                 {
                     selected = i;
                     closest = distance;
@@ -189,6 +231,9 @@ namespace Zhixing.Workshop
         void Render()
         {
             if (exposed)
+            {
+                for (int i = 0; i < RollerCount; i++)
+                    renderers[2][i].forceRenderingOff = IsRollerFocused && i != rollerIndex;
                 for (int i = 0; i < pivots.Length; i++)
                 {
                     bool focus = i == focusedPart;
@@ -196,15 +241,26 @@ namespace Zhixing.Workshop
                     float y = i < 2 ? 0.22f : -0.22f;
                     pivots[i].gameObject.SetActive(focusedPart < 0 || focus);
                     var plane = focus ? offsets[i] : offsets[i] + new Vector2(x, y);
-                    pivots[i].SetPositionAndRotation((focus ? center : assembled[i]) +
-                        CameraRight * plane.x + CameraUp * plane.y, rotation[i]);
+                    var position = (focus ? center : assembled[i]) + CameraRight * plane.x + CameraUp * plane.y;
+                    pivots[i].SetPositionAndRotation(position, rotation[i]);
+                    if (focus && i == 2)
+                        pivots[i].position += position - renderers[2][rollerIndex].bounds.center;
                 }
+            }
             if (camera == null) return;
             camera.orthographicSize = ViewSize;
             camera.Render();
         }
 
-        float ViewSize => (IsFocused ? 0.245f : exposed ? 0.51f : 0.40f) / zoom;
+        float ViewSize
+        {
+            get
+            {
+                if (IsRollerFocused) return rollerDetailSizes[rollerIndex] / zoom;
+                if (IsFocused) return detailSizes[focusedPart] / zoom;
+                return (exposed ? 0.51f : 0.40f) / zoom;
+            }
+        }
         float Aspect => target != null ? (float)target.width / target.height : 4f / 3f;
         Vector3 CameraRight => camera != null ? camera.transform.right : Vector3.forward;
         Vector3 CameraUp => camera != null ? camera.transform.up : Vector3.up;
@@ -229,18 +285,20 @@ namespace Zhixing.Workshop
             }
         }
 
-        Renderer CueRenderer(int part) => part == 2
-            ? Require(groups[2], "Roller_0").GetComponent<Renderer>()
-            : groups[part].GetComponent<Renderer>();
+        static int RollerNumber(Renderer renderer) =>
+            renderer.name.StartsWith("Roller_", StringComparison.Ordinal) &&
+            int.TryParse(renderer.name.Substring("Roller_".Length), out var number) ? number : int.MaxValue;
+
+        Renderer CueRenderer(int part) => renderers[part][0];
 
         void ApplySurface(int part, string cue)
         {
-            if (part < 0 || part > 2 || surfaces[part] != null) return;
-            var renderer = CueRenderer(part);
-            surfaces[part] = new ReviewSurface(renderer, cue, side);
-            if (part == 2)
+            if (part < 0 || part >= surfaces.Length) return;
+            var surface = surfaces[part][0];
+            if (surface.ApplyDamage(cue) && part == 2)
             {
                 // Tilt this simulated example at the roller's own center.
+                var renderer = surface.Renderer;
                 var pivot = renderer.bounds.center;
                 renderer.transform.RotateAround(pivot, Vector3.forward, side * 9f);
             }
@@ -261,7 +319,9 @@ namespace Zhixing.Workshop
 
         public void Dispose()
         {
-            foreach (var surface in surfaces) surface?.Dispose();
+            foreach (var group in surfaces)
+                if (group != null)
+                    foreach (var surface in group) surface?.Dispose();
             if (camera != null) camera.targetTexture = null;
             if (target != null)
             {
