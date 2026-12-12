@@ -18,6 +18,8 @@ namespace Zhixing.Flow
         [Tooltip("「运行诊断」模拟延迟（秒），手册约定 1.2 秒")]
         public float diagnoseDelay = 1.2f;
 
+        [SerializeField] bool loadReplayOnStart = true;
+
         public AxleBoxPart CurrentBox { get; private set; }
         public CaseData CurrentCase { get; private set; }
         public bool IsRunning { get; private set; }
@@ -31,8 +33,26 @@ namespace Zhixing.Flow
 
         void Start()
         {
-            ApplyCases();
-            SelectDefault();
+            if (loadReplayOnStart)
+            {
+                ApplyCases();
+                SelectDefault();
+            }
+        }
+
+        public void ClearReplay()
+        {
+            StopAllCoroutines();
+            IsRunning = false;
+            _byPosition.Clear();
+            CurrentBox = null;
+            CurrentCase = null;
+            foreach (var box in GetComponentsInChildren<AxleBoxPart>(true))
+            {
+                box.SetSelected(false);
+                box.SetLevel(null);
+                box.HighlightFault(null);
+            }
         }
 
         /// <summary>重新读 cases.json，按 position 刷新全部轴箱的颜色与故障高亮。</summary>

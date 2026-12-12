@@ -1,0 +1,18 @@
+﻿cases-v1-fa7c3280285a3656 validated_cases 6
+balanced seed 20261211
+  session 1 [('1L', 'normal_01'), ('1R', 'inner_01'), ('2L', 'ball_01'), ('2R', 'outer_01')]
+  session 2 [('1L', 'normal_01'), ('1R', 'inner_01'), ('2L', 'ball_01'), ('2R', 'outer_01')]
+  same assignments True
+  fresh session ID True
+random seed 20261211
+  session 1 [('1L', 'outer_01'), ('1R', 'inner_01'), ('2L', 'ball_01'), ('2R', 'uncertain_01')]
+  session 2 [('1L', 'outer_01'), ('1R', 'inner_01'), ('2L', 'ball_01'), ('2R', 'uncertain_01')]
+  same assignments True
+  fresh session ID True
+fixed_demo seed 20261211
+  session 1 [('1L', 'normal_01'), ('1R', 'warning_01'), ('2L', 'uncertain_01'), ('2R', 'outer_01')]
+  session 2 [('1L', 'normal_01'), ('1R', 'warning_01'), ('2L', 'uncertain_01'), ('2R', 'outer_01')]
+  same assignments True
+  fresh session ID True
+wire keys ['case_library_version', 'mode', 'seed', 'session_id', 'slots']
+wire slot keys ['data_status', 'position', 'sample_token', 'sampling_rate', 'source_type', 'synthetic']

@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Globalization;
 using UnityEngine;
 using Zhixing.Data;
 using Zhixing.Flow;
@@ -12,6 +14,16 @@ namespace Zhixing.Workshop
         public View CurrentView { get; private set; }
         public AxleBoxPart OpenBox { get; private set; }
         public CaseData Result { get; private set; }
+        public ScenarioSession Session { get; private set; }
+        public string ScenarioError { get; private set; }
+        public bool IsCreatingScenario { get; private set; }
+        public ScenarioSlot OpenSlot => Session?.FindSlot(OpenBox?.position);
+
+        static readonly string[] ModeIds = { "balanced", "random", "fixed_demo" };
+        static readonly string[] ModeNames = { "四类均衡", "随机抽样", "固定演示" };
+        bool scenarioMenu;
+        int selectedMode;
+        string seedText = "20261211";
 
         [SerializeField] Transform bogieModel;
 
@@ -38,7 +50,35 @@ namespace Zhixing.Workshop
 
         public void Enter()
         {
-            if (CurrentView != View.Menu) return;
+            if (CurrentView != View.Menu || IsCreatingScenario) return;
+            ScenarioError = null;
+            bogie.ApplyCases();
+            bogie.SelectDefault();
+            EnterWorkshop();
+        }
+
+        public void StartScenario(string mode, string seedValue)
+        {
+            if (CurrentView != View.Menu || IsCreatingScenario) return;
+            ScenarioError = null;
+            if (!int.TryParse(seedValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out int seed))
+            {
+                ScenarioError = "请输入 32 位整数种子";
+                return;
+            }
+            IsCreatingScenario = true;
+            StartCoroutine(CreateScenario(mode, seed));
+        }
+
+        IEnumerator CreateScenario(string mode, int seed)
+        {
+            yield return ScenarioClient.Create(mode, seed, session => Session = session, error => ScenarioError = error);
+            IsCreatingScenario = false;
+            if (Session != null) EnterWorkshop();
+        }
+
+        void EnterWorkshop()
+        {
             overview = Camera.main;
             if (overview == null) return;
             priorLock = Cursor.lockState;
@@ -90,13 +130,13 @@ namespace Zhixing.Workshop
             if (part == null) return;
             OpenBox = part;
             Result = null;
-            bogie.Select(part);
+            if (Session == null) bogie.Select(part);
             SetView(View.Terminal);
         }
 
         public void RunReplay()
         {
-            if (CurrentView == View.Terminal && bogie.CurrentBox == OpenBox && !bogie.IsRunning)
+            if (Session == null && CurrentView == View.Terminal && bogie.CurrentBox == OpenBox && !bogie.IsRunning)
             {
                 pendingReplay = bogie.CurrentCase;
                 bogie.RunDiagnosis();
@@ -134,7 +174,8 @@ namespace Zhixing.Workshop
             SetView(View.Menu);
             bay.SetActive(false);
             overview.gameObject.SetActive(true);
-            bogie.SelectDefault();
+            Session = null;
+            bogie.ClearReplay();
             Cursor.lockState = priorLock;
             Cursor.visible = priorCursorVisible;
         }
@@ -185,11 +226,13 @@ namespace Zhixing.Workshop
             float width = Screen.width / scale, height = Screen.height / scale;
             if (CurrentView == View.Menu)
             {
-                if (GUI.Button(new Rect(18, height - 62, 210, 44), "进入第一人称检修工位")) Enter();
+                DrawMenu(height);
             }
             else if (CurrentView == View.Walking)
             {
-                GUI.Box(new Rect(16, 16, 252, 32), "检修工位   /   离线回放");
+                GUI.Box(new Rect(16, 16, 252, 32), Session == null ? "检修工位   /   离线回放" : "检修工位   /   服务端场次");
+                if (Session != null)
+                    GUI.Box(new Rect(16, 54, 252, 30), "本局种子   " + Session.seed);
                 GUI.Box(new Rect(16, height - 45, 360, 30), "WASD 移动     鼠标转向     Esc 暂停");
                 GUI.DrawTexture(new Rect(width / 2 - 2, height / 2 - 2, 4, 4), Texture2D.whiteTexture);
                 if (hover != null)
@@ -217,11 +260,49 @@ namespace Zhixing.Workshop
             GUI.skin.font = oldFont;
         }
 
+        void DrawMenu(float height)
+        {
+            if (!scenarioMenu)
+            {
+                if (GUI.Button(new Rect(18, height - 110, 210, 38), "服务端场次")) scenarioMenu = true;
+                if (GUI.Button(new Rect(18, height - 62, 210, 44), "进入离线回放工位")) Enter();
+                return;
+            }
+
+            GUILayout.BeginArea(new Rect(18, height - 224, 360, 206), GUI.skin.box);
+            GUI.enabled = !IsCreatingScenario;
+            selectedMode = GUILayout.Toolbar(selectedMode, ModeNames, GUILayout.Height(32));
+            GUILayout.Label("种子（相同种子可复现本局分配）");
+            seedText = GUILayout.TextField(seedText, 12, GUILayout.Height(28));
+            if (GUILayout.Button(IsCreatingScenario ? "正在创建…" : "创建场次并进入工位", GUILayout.Height(33)))
+                StartScenario(ModeIds[selectedMode], seedText);
+            if (!string.IsNullOrEmpty(ScenarioError)) GUILayout.Label(ScenarioError);
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("返回入口", GUILayout.Height(28)))
+            {
+                ScenarioError = null;
+                scenarioMenu = false;
+            }
+            GUI.enabled = true;
+            GUILayout.EndArea();
+        }
+
         void DrawTerminal()
         {
-            var data = bogie.FindCaseByPosition(OpenBox.position);
             GUILayout.Label("轴箱检查终端     /     " + OpenBox.position, panelText);
             GUILayout.Space(10);
+            if (Session != null)
+            {
+                var slot = OpenSlot;
+                GUILayout.Label("数据状态     已分配", panelText);
+                GUILayout.Label(slot.synthetic ? "样本来源     CWRU 加噪派生" : "样本来源     CWRU 原始记录", panelText);
+                GUILayout.Label("采样率         " + slot.sampling_rate + " Hz", panelText);
+                GUILayout.Label("诊断接口将在阶段 C 接入", panelText);
+                GUILayout.FlexibleSpace();
+                if (GUILayout.Button("返回工位    [E / Esc]", GUILayout.Height(32))) Resume();
+                return;
+            }
+            var data = bogie.FindCaseByPosition(OpenBox.position);
             GUILayout.Label("数据状态     " + (data == null ? "未绑定" : "已载入"), panelText);
             if (data != null) GUILayout.Label("样本来源     " + data.SourceCN, panelText);
             GUILayout.Label("诊断模式     已发布案例回放", panelText);

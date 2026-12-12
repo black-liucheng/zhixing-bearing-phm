@@ -748,6 +748,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   loader: {fileID: 551588840}
   diagnoseDelay: 1.2
+  loadReplayOnStart: 0
 --- !u!4 &551588842
 Transform:
   m_ObjectHideFlags: 0

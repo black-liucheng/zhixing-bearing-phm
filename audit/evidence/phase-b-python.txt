@@ -1,0 +1,18 @@
+test_bad_json_oversize_and_duplicate_position (test_scenarios.ScenarioHTTPTests.test_bad_json_oversize_and_duplicate_position) ... 127.0.0.1 - - [12/Dec/2026 10:01:39] "POST /api/v1/scenarios HTTP/1.1" 400 -
+127.0.0.1 - - [12/Dec/2026 10:01:39] "POST /api/v1/scenarios HTTP/1.1" 413 -
+127.0.0.1 - - [12/Dec/2026 10:01:39] "POST /api/v1/scenarios HTTP/1.1" 400 -
+ok
+test_create_response_and_legacy_routes_are_absent (test_scenarios.ScenarioHTTPTests.test_create_response_and_legacy_routes_are_absent) ... 127.0.0.1 - - [12/Dec/2026 10:01:39] "POST /api/v1/scenarios HTTP/1.1" 201 -
+127.0.0.1 - - [12/Dec/2026 10:01:39] "GET /api/review/outer_01 HTTP/1.1" 404 -
+ok
+test_case_library_rejects_missing_bad_label_rate_and_short_wave (test_scenarios.ScenarioTests.test_case_library_rejects_missing_bad_label_rate_and_short_wave) ... ok
+test_fixed_demo_uses_verified_config_and_keeps_truth_private (test_scenarios.ScenarioTests.test_fixed_demo_uses_verified_config_and_keeps_truth_private) ... ok
+test_invalid_requests (test_scenarios.ScenarioTests.test_invalid_requests) ... ok
+test_library_validates_all_current_case_pairs (test_scenarios.ScenarioTests.test_library_validates_all_current_case_pairs) ... ok
+test_random_and_balanced_have_unique_positions_and_vary_across_seeds (test_scenarios.ScenarioTests.test_random_and_balanced_have_unique_positions_and_vary_across_seeds) ... ok
+test_same_seed_repeats_all_three_modes_and_keeps_session_tokens_fresh (test_scenarios.ScenarioTests.test_same_seed_repeats_all_three_modes_and_keeps_session_tokens_fresh) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.123s
+
+OK
