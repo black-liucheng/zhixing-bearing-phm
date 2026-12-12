@@ -62,7 +62,7 @@
 zhixing-unity/
   Assets/
     _Project/
-      Scenes/          Main.unity        ← 只有吴宣改
+      Scenes/          InspectionWorkshop.unity        ← 只有吴宣改
       Scripts/
         Data/          DiagnosisData.cs  CaseLoader.cs   ← 刘晨
         UI/            HUD.cs  PanelDiag.cs              ← 吴宣

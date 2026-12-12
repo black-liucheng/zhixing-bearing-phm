@@ -1,6 +1,6 @@
 // 单个轴箱的状态控制：等级颜色（LevelPalette 同源四色）、故障部位高亮、悬停/选中反馈。
 // 颜色只改 MPB（MaterialPropertyBlock），不生成材质实例。
-// 归属：吴宣。由 BogieBuilder 自动挂到每个轴箱根物体，无需手动配置。
+// 归属：吴宣。挂在轴箱根物体上，检修工位使用导入模型中的壳体 Renderer。
 using UnityEngine;
 using Zhixing.UI;
 

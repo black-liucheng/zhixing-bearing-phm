@@ -19,7 +19,7 @@
 1. 装好 Tuanjie 1.6.14。
 2. 打开 **Tuanjie Cowork**（新版客户端，旧版叫 Tuanjie Hub），添加/打开已有项目 → 选到**本目录**（`unity-client/`，不是仓库根目录）。
 3. 首次打开会生成 `Library/`（1～2 GB，已被 .gitignore 忽略，不用提交）。
-4. 打开 `Assets/_Project/Scenes/` 里的场景，按 Play。
+4. 打开 [InspectionWorkshop.unity](Assets/_Project/Scenes/InspectionWorkshop.unity)，按 Play，点击「进入第一人称检修工位」。
 
 **不要把工程建在仓库外面。** 工程必须就在 `unity-client/`，否则场景和脚本对不上。
 
@@ -43,38 +43,11 @@ unity-client/
 
 **需要新增顶层文件夹时先问一句**，`Assets/` 下的顶层目录一多就乱了。
 
-## 轴箱模型：菜单一键生成（程序化建模）
+## 检修工位与转向架
 
-120km/h 速度级 B 型地铁拖车转向架结构（蓝本：机械帝国《120km速度级B型地铁拖车转向架》模型文件清单，结合《地铁车辆轴箱轴承异响故障分析研究》与 T/CAMET 04025—2021），用纯代码生成（Unity 基础几何体），没有外部模型文件，git 里只有脚本，三台机器生成结果完全一致：
+当前工位使用 [InspectionBogie.fbx](Assets/_Project/Models/InspectionBogie.fbx) 导入模型。用 WASD 走动、鼠标转向，靠近轴箱并对准后按 E 打开终端。工位按 Esc 可暂停并返回入口。诊断按钮读取发布案例的回放结果。
 
-- 两根车轴 + 四个详细车轮（轮箍分段壳/轮盘/轮毂/减重孔，Play 时慢速转动）；轴距 2200 mm、轮径 840 mm、轨距 1435 mm、轴重 14 t（B 型地铁参数）
-- 驱动轮对特征（沐风《机车驱动轮对》）：每轴 20 齿传动齿轮 + 开式齿轮箱（顶板/两侧板/端板）、车轮与齿轮压装挡肩
-- 四个**转臂式轴箱** `1L / 1R / 2L / 2R`：轴箱体、前端盖、后端盖、双列圆柱滚子轴承（外圈/内圈/双列滚子/保持架/两端密封圈）、转臂+橡胶节点定位、弹簧安装座、双圈弹簧、传感器块
-- B 型构架：两根侧梁、两根端梁、牵引横梁、牵引拉杆、抗侧滚扭杆
-- 制动系统（free3d《Bogie》结构）：盘形制动（每轴 2 制动盘 + 夹钳单元，闸片+吊架）+ 踏面制动单元（每轮闸瓦+吊杆+制动缸）
-- 点击轴箱选中：悬停发蓝、选中发亮；轴箱体颜色 = `cases.json` 的 `level`（绿/琥珀/橙/红，与网页版、PPT 同一套色）
-- 故障部位高亮：内圈/外圈故障在轴承上亮红点，滚动体故障时第 0 号滚子变红
-- 默认选中 1L（正常案例，与网页版一致）
-
-### 生成步骤
-
-1. 开工先 `git pull`，再打开工程（首次导入等 5–15 分钟是正常的）。
-2. 菜单 `智行 → 轴箱模型 → 检查工程设置`，Console 全绿再往下。
-3. `智行 → 轴箱模型 → 新建 Main 场景并生成模型`（已有场景时用「生成或重建转向架模型」）。
-4. **Ctrl+S 保存场景**，进 Play：
-   - 点四个轴箱应能选中；1L 绿（正常）、1R/2L/2R 红（严重），对应轴承上有故障红点；
-   - Console 不红。
-5. `智行 → 轴箱模型 → 运行行为自检`：37 项应全部 PASS（结构/坐标/碰撞体/四色映射/故障高亮/数据绑定），Console 不红。
-6. 「运行诊断」暂由 GameRoot 上 `BogieController` 组件的右键菜单「运行诊断（模拟）」触发，延迟 1.2 秒后 Console 输出结果（手册 2.2 第 6 步约定）；正式按钮在 UI 阶段接 `RunDiagnosis()`。
-
-> 轴箱编号是 ASCII（`1L` 等）；生成模型时菜单会自动导入 TMP Essential Resources（非交互方式，批处理下不生效），编号即可显示；若仍不显示，手动执行 `Window → TextMeshPro → Import TMP Essential Resources`。「轴一/轴二」中文标签要等
-> `Assets/_Project/Fonts/` 里放了思源黑体 SDF（手册第 5 步）才会生成。
-
-### 改模型改哪里
-
-- 模型尺寸：`Assets/_Project/Scripts/Model/BogieBuilder.cs` 顶部的常量（米）。
-- 等级颜色：`Assets/_Project/Scripts/LevelPalette.cs`（与网页版、PPT 同步）。
-- 案例数据：只改 `StreamingAssets/cases.json`（刘晨导出），代码不写死任何案例。
+旧程序化场景及建模工具位于 [旧版归档](../archive/legacy-procedural-bogie/README.md)。当前构建场景为 `InspectionWorkshop.unity`。
 
 ## 已配好的工程设置（不要改）
 

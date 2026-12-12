@@ -1,18 +1,34 @@
 # 阶段 A · 第一人称检修工位
 
-2026-12-11。本阶段的交付是一个可在 Main 场景里进入、操作并退出的检修工位。终端使用当前项目已有的固定回放案例。
+本阶段交付第一人称检修工位。终端使用项目已有的固定回放案例。初版交付于 2026-12-11，旧版模型归档于 2026-12-12。
 
 ## 当前审查版本：导入模型工位
 
 初版工位选用了 main 的程序化转向架。复核模型版本后，从本地巡检演示分支 codex/inspection-data-integration 的 97d47f8 取回 Blender 导出的 InspectionBogie.fbx，并沿用原 InspectionDemo 的模型实例、灯光和轨道。FBX 与该提交中的文件字节相同，SHA-256 为 `7855071af535d5a49bff485483b0365f9e7020d644d3e2ebac7fe7654a8afc68`。
 
-在团结编辑器打开 [InspectionWorkshop.unity](../unity-client/Assets/_Project/Scenes/InspectionWorkshop.unity)，按 Play 并选择“进入第一人称检修工位”。工位碰撞根据导入模型的范围设置，四个交互区取自各自轴箱外壳。构建设置以该场景为首场景。旧 Main.unity 已恢复到 Phase 0 的原始内容。
+在团结编辑器打开 [InspectionWorkshop.unity](../unity-client/Assets/_Project/Scenes/InspectionWorkshop.unity)，按 Play 并选择“进入第一人称检修工位”。工位碰撞根据导入模型的范围设置，四个交互区取自各自轴箱外壳。构建设置仅列出该场景。旧 Main.unity 随专用建模工具归档。
 
 - **PASS**。用同一 Play Mode 命令打开新工位，逐箱检查四个外壳的网格资源，全部来自 InspectionBogie.fbx。走位阻挡、四箱终端与回放、暂停和返回均通过，Console 错误为 0。[新版 Play Mode 输出](evidence/phase-a-fbx-play.txt)
 - **PASS**。重新运行原转向架的 78 项自检，退出码 0。[旧模型回归](evidence/phase-a-fbx-legacy.txt)
 - **NOT RUN**。真人键鼠体验和 Windows 独立构建。继续留在阶段 A 供审查。
 
 [新版工位截图](evidence/phase-a-fbx-walking.png) · [新版终端截图](evidence/phase-a-fbx-terminal.png)
+
+## 旧版建模归档
+
+将旧 Main 场景、生成器、点击控制、车轮转动、标签朝向、编辑器菜单和自检移到工程外的 [旧版程序化转向架](../archive/legacy-procedural-bogie/README.md)。15 个文件保留原内容和 GUID，一致性通过 SHA-256 和 Git 对象校验。现用场景仍引用 InspectionBogie.fbx 和共享的轴箱组件，进入方式见本页开头。
+
+| 检查 | 结果 |
+|---|---|
+| 归档文件 | **PASS**。移动前后 15 个文件的 SHA-256 相同，原位置已清空。[校验记录](evidence/phase-a-legacy-archive-sha256.txt) |
+| 当前工程导入和构建列表 | **PASS**。在干净临时副本中，用团结的 Asset Database 查询旧场景和六个脚本的 GUID，均无导入路径。Build Settings 只启用 InspectionWorkshop。 |
+| 现用工位 | **PASS**。在同一副本复跑 Play Mode，四箱全部引用导入的 FBX，碰撞、终端位置、回放、暂停和返回均通过，Console 错误为 0。[无界面验证日志](evidence/phase-a-legacy-archive-active.txt) |
+| 旧版可恢复性 | **PASS**。把归档合并到临时副本，打开旧场景，核对四个轴箱和脚本引用，原有 78 项自检通过。[恢复验证日志](evidence/phase-a-legacy-archive-restore.txt) |
+| 真人键鼠及 Windows 独立构建 | **NOT RUN**。本次验证覆盖资产导入、构建场景列表与 Play Mode。 |
+
+两次验证均使用团结 2022.3.61t15 的 `-batchmode -nographics -projectPath PROJECT -executeMethod LegacyArchiveCheck.Run -logFile LOG`。临时入口在归档验证中调用 `InspectionStationCheck.Run`，恢复验证中打开 Main 并调用 `BogieModelSelfCheck.RunBatch`。后者额外使用 `-quit`。PROJECT 和 LOG 为临时副本及对应日志路径。恢复副本首次导入期间，临时验证脚本曾报旧自检类未解析，导入完成后通过。本页恢复日志取自单独重跑。
+
+按阶段审查要求，阶段 B 在本轮审查后开始。
 
 ## 初版历史记录
 
