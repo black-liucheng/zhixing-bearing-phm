@@ -14,6 +14,10 @@ namespace Zhixing.Workshop
         public View CurrentView { get; private set; }
         public AxleBoxPart OpenBox { get; private set; }
         public CaseData Result { get; private set; }
+        public LiveDiagnosis LiveResult { get; private set; }
+        public string DiagnosisError { get; private set; }
+        public bool IsDiagnosing { get; private set; }
+        int diagnosisAttempt;
         public ScenarioSession Session { get; private set; }
         public string ScenarioError { get; private set; }
         public bool IsCreatingScenario { get; private set; }
@@ -143,6 +147,27 @@ namespace Zhixing.Workshop
             }
         }
 
+        public void RunLiveDiagnosis()
+        {
+            if (CurrentView != View.Terminal || OpenSlot == null || IsDiagnosing) return;
+            LiveResult = null;
+            DiagnosisError = null;
+            IsDiagnosing = true;
+            StartCoroutine(Diagnose(Session, OpenSlot, ++diagnosisAttempt));
+        }
+
+        IEnumerator Diagnose(ScenarioSession session, ScenarioSlot slot, int attempt)
+        {
+            LiveDiagnosis result = null;
+            string error = null;
+            yield return ScenarioClient.Diagnose(session, slot, data => result = data, message => error = message);
+            // A response from a closed terminal must not affect another box or session.
+            if (attempt != diagnosisAttempt) yield break;
+            LiveResult = result;
+            DiagnosisError = error;
+            IsDiagnosing = false;
+        }
+
         void OnReplay(CaseData data)
         {
             if (CurrentView == View.Terminal && data == pendingReplay && data.position == OpenBox.position) Result = data;
@@ -164,6 +189,10 @@ namespace Zhixing.Workshop
             pendingReplay = null;
             OpenBox = null;
             Result = null;
+            ++diagnosisAttempt;
+            LiveResult = null;
+            DiagnosisError = null;
+            IsDiagnosing = false;
             SetView(View.Walking);
         }
 
@@ -240,7 +269,8 @@ namespace Zhixing.Workshop
             }
             else
             {
-                const float panelWidth = 390, panelHeight = 316;
+                const float panelWidth = 410;
+                float panelHeight = Session != null && CurrentView == View.Terminal ? 370 : 316;
                 var panel = new Rect((width - panelWidth) / 2, (height - panelHeight) / 2, panelWidth, panelHeight);
                 var tint = GUI.color;
                 GUI.color = new Color(0.07f, 0.12f, 0.14f, 1f);
@@ -297,8 +327,21 @@ namespace Zhixing.Workshop
                 GUILayout.Label("数据状态     已分配", panelText);
                 GUILayout.Label(slot.synthetic ? "样本来源     CWRU 加噪派生" : "样本来源     CWRU 原始记录", panelText);
                 GUILayout.Label("采样率         " + slot.sampling_rate + " Hz", panelText);
-                GUILayout.Label("诊断接口将在阶段 C 接入", panelText);
+                GUILayout.Label("诊断模式     实时 CNN", panelText);
+                if (LiveResult != null)
+                {
+                    var result = LiveResult;
+                    var confidence = result.confidence.ToString("P2", CultureInfo.InvariantCulture);
+                    GUILayout.Label("预测     " + LabelCN.Of(result.label_pred) + "      置信度 " + confidence, panelText);
+                    GUILayout.Label("推理耗时     " + result.inference_ms.ToString("F2") + " ms", panelText);
+                    GUILayout.Label(result.model_version, panelText);
+                }
+                if (!string.IsNullOrEmpty(DiagnosisError)) GUILayout.Label(DiagnosisError, panelText);
                 GUILayout.FlexibleSpace();
+                GUI.enabled = !IsDiagnosing;
+                if (GUILayout.Button(IsDiagnosing ? "正在运行 CNN…" : "运行 CNN 诊断", GUILayout.Height(34)))
+                    RunLiveDiagnosis();
+                GUI.enabled = true;
                 if (GUILayout.Button("返回工位    [E / Esc]", GUILayout.Height(32))) Resume();
                 return;
             }

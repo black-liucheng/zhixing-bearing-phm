@@ -15,6 +15,7 @@ public static class InspectionStationCheck
 {
     const string Pending = "Zhixing.InspectionStationCheck.Pending";
     const string RunScenarioKey = "Zhixing.InspectionStationCheck.Scenario";
+    const string MissingModelKey = "Zhixing.InspectionStationCheck.MissingModel";
     static int errors;
 
     static InspectionStationCheck()
@@ -30,9 +31,12 @@ public static class InspectionStationCheck
     public static void Run() => Begin(false);
     public static void RunScenario() => Begin(true);
 
-    static void Begin(bool scenario)
+    public static void RunMissingModel() => Begin(true, true);
+
+    static void Begin(bool scenario, bool missingModel = false)
     {
         SessionState.SetBool(RunScenarioKey, scenario);
+        SessionState.SetBool(MissingModelKey, missingModel);
         EditorSceneManager.OpenScene("Assets/_Project/Scenes/InspectionWorkshop.unity");
         SessionState.SetBool(Pending, true);
         if (!Application.isBatchMode) EditorApplication.ExecuteMenuItem("Window/General/Game");
@@ -44,7 +48,8 @@ public static class InspectionStationCheck
         if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Pending, false)) return;
         var station = Object.FindObjectOfType<InspectionStation>();
         if (station == null) { Finish("missing station"); return; }
-        station.StartCoroutine(Guard(Visit(station, SessionState.GetBool(RunScenarioKey, false))));
+        station.StartCoroutine(Guard(Visit(station, SessionState.GetBool(RunScenarioKey, false),
+            SessionState.GetBool(MissingModelKey, false))));
     }
 
     static IEnumerator Guard(IEnumerator checks)
@@ -74,7 +79,7 @@ public static class InspectionStationCheck
         Debug.Log("[StationCheck] PASS " + message);
     }
 
-    static IEnumerator Visit(InspectionStation station, bool scenario)
+    static IEnumerator Visit(InspectionStation station, bool scenario, bool missingModel)
     {
         yield return null;
         var legacyCamera = Camera.main;
@@ -143,7 +148,7 @@ public static class InspectionStationCheck
             if (!Application.isBatchMode && id == "1L")
             {
                 yield return null;
-                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, scenario ? "../Library/phase-b-walking.png" : "../Library/phase-a-fbx-walking.png"));
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, scenario ? "../Library/phase-c-walking.png" : "../Library/phase-a-fbx-walking.png"));
                 yield return null;
             }
             AimAt(player, box);
@@ -156,6 +161,26 @@ public static class InspectionStationCheck
                 Check(station.OpenSlot?.position == id && station.OpenSlot.sampling_rate == 12000 &&
                     bogie.CurrentCase == null && bogie.FindCaseByPosition(id) == null &&
                     !bogie.IsRunning && station.Result == null, id + " reads only its session slot");
+                station.RunLiveDiagnosis();
+                double timeout = Time.realtimeSinceStartupAsDouble + 12;
+                while (station.IsDiagnosing && Time.realtimeSinceStartupAsDouble < timeout) yield return null;
+                Check(!station.IsDiagnosing && station.Result == null, id + " real request completed without replay");
+                if (missingModel)
+                {
+                    Check(station.LiveResult == null && !string.IsNullOrEmpty(station.DiagnosisError) &&
+                        station.DiagnosisError.Contains("模型"), id + " explicit missing model error: " + station.DiagnosisError);
+                }
+                else
+                {
+                    var result = station.LiveResult;
+                    Check(result != null && result.position == id &&
+                        result.sample_token == station.OpenSlot.sample_token && station.DiagnosisError == null,
+                        id + " live inference response " + station.DiagnosisError);
+                    if (id == "2L")
+                        Check(result.label_pred == "inner" && Mathf.Abs(result.confidence - 0.5801128f) < 0.00001f,
+                            "synthetic validation case matches baseline live model");
+                    Debug.Log($"[StationCheck] live {id} {result.label_pred} {result.confidence:F6} {result.model_version} {result.inference_ms:F3} ms");
+                }
             }
             else
             {
@@ -164,20 +189,21 @@ public static class InspectionStationCheck
                 while (station.Result == null && Time.realtimeSinceStartupAsDouble < timeout) yield return null;
                 Check(station.Result != null && station.Result == bogie.FindCaseByPosition(id), id + " replay result");
             }
-            if (!Application.isBatchMode && id == "1L")
+            if (!Application.isBatchMode && id == (scenario ? "2L" : "1L"))
             {
                 yield return null;
-                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, scenario ? "../Library/phase-b-terminal.png" : "../Library/phase-a-fbx-terminal.png"));
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, scenario ? "../Library/phase-c-terminal.png" : "../Library/phase-a-fbx-terminal.png"));
                 yield return null;
             }
             station.Resume();
-            Check(station.OpenBox == null && station.Result == null, id + " terminal closed");
+            Check(station.OpenBox == null && station.Result == null && station.LiveResult == null &&
+                station.DiagnosisError == null, id + " terminal closed");
         }
         double elapsed = Time.realtimeSinceStartupAsDouble - start;
         Camera.onPostRender -= countRender;
-        Debug.LogFormat("[StationCheck] Game camera {0} renders / {1:F2}s = {2:F1} FPS; graphics={3}; size={4}x{5}",
-            rendered, elapsed, rendered / elapsed,
-            SystemInfo.graphicsDeviceName, Screen.width, Screen.height);
+        if (rendered > 0)
+            Debug.LogFormat("[StationCheck] Game camera {0} renders / {1:F2}s = {2:F1} FPS; graphics={3}; size={4}x{5}",
+                rendered, elapsed, rendered / elapsed, SystemInfo.graphicsDeviceName, Screen.width, Screen.height);
         var priorSessionId = station.Session?.session_id;
         station.Pause();
         station.ReturnToMenu();

@@ -1,0 +1,25 @@
+﻿wrote C:\Users\LIU\AppData\Local\Packages\sandbox.{12cbd18f-2ec6-4b81-8451-d3a39ea16850}\AC\Temp\zhixing-cnn-cli-862787fb775b433c9a151b25bcdccf15\data\results\normal_01.json
+{
+  "case_id": "normal_01",
+  "position": "1L",
+  "label_true": "normal",
+  "label_pred": "normal",
+  "confidence": 0.9994,
+  "probs": {
+    "normal": 0.9994,
+    "inner": 0.0002,
+    "outer": 0.0001,
+    "ball": 0.0002
+  },
+  "features": {
+    "rms": 0.0657,
+    "kurtosis": 2.872,
+    "bpfo_amp": 0.04
+  },
+  "provenance": {
+    "dataset": "CWRU",
+    "record": 97,
+    "synthetic": false,
+    "description": "CWRU 97.mat 驱动端振动窗口"
+  }
+}

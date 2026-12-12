@@ -828,5 +828,5 @@ PlayerSettings:
   platformRequiresReadableAssets: 0
   virtualTexturingSupportEnabled: 0
   packClustersForPlayer: 0
-  insecureHttpOption: 0
+  insecureHttpOption: 2
   useStringInternPool: 0

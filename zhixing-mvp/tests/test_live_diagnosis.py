@@ -1,0 +1,177 @@
+﻿from contextlib import contextmanager
+from dataclasses import replace
+from http.client import HTTPConnection
+from io import BytesIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Event, Thread
+import unittest
+from unittest.mock import patch
+
+from model.inference_service import DEFAULT_WEIGHTS, InferenceService, WaveformError
+from model.input_spec import LABELS, PREPROCESS_VERSION
+from scenario.registry import POSITIONS, load_registry
+from scenario.sessions import ScenarioSessions
+from scenario_server import ScenarioHTTPServer, load_inference
+
+
+DATA = Path(__file__).resolve().parents[1] / "data"
+FIXED = {"mode": "fixed_demo", "seed": 20261211, "positions": list(POSITIONS)}
+PRIVATE_KEYS = {"label_true", "case_id", "fault_part", "evidence_key", "wave_path", "wave_sha256", "record"}
+
+
+@contextmanager
+def running_server(registry, **options):
+    with ScenarioHTTPServer(ScenarioSessions(registry), port=0, **options) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield server
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+def request(server, route, body=None):
+    connection = HTTPConnection("127.0.0.1", server.server_port, timeout=8)
+    try:
+        connection.request("GET" if body is None else "POST", "/api/v1/" + route,
+                           json.dumps(body) if body is not None else None,
+                           {"Content-Type": "application/json"})
+        response = connection.getresponse()
+        return response.status, json.load(response)
+    finally:
+        connection.close()
+
+
+class LiveDiagnosisTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.registry = load_registry(DATA)
+        cls.inference = InferenceService()
+
+    def create_request(self, server, position="1L"):
+        status, session = request(server, "scenarios", FIXED)
+        self.assertEqual(201, status)
+        return {"session_id": session["session_id"], "position": position}, session
+
+    def test_live_http_matches_baseline_probabilities_without_truth(self):
+        with running_server(self.registry, inference=self.inference) as server:
+            status, health = request(server, "health")
+            self.assertEqual(200, status)
+            self.assertTrue(health["service_ready"] and health["model_ready"] and health["data_ready"])
+            self.assertEqual(self.inference.model_version, health["model_version"])
+            query, session = self.create_request(server)
+            req_ids = set()
+            for position, predicted, confidence in (
+                ("1L", "normal", 0.9994189739227295), ("2L", "inner", 0.5801128149032593)
+            ):
+                with self.subTest(position=position):
+                    status, result = request(server, "diagnose", {**query, "position": position})
+                    self.assertEqual(200, status)
+                    self.assertEqual(predicted, result["label_pred"])
+                    self.assertAlmostEqual(confidence, result["confidence"], places=5)
+                    self.assertEqual(LABELS, tuple(result["probs"]))
+                    self.assertAlmostEqual(1, sum(result["probs"].values()), places=6)
+                    self.assertEqual(result["confidence"], max(result["probs"].values()))
+                    self.assertEqual(PREPROCESS_VERSION, result["preprocess_version"])
+                    self.assertEqual(session["case_library_version"], result["case_library_version"])
+                    slot = next(slot for slot in session["slots"] if slot["position"] == position)
+                    self.assertEqual(slot["sample_token"], result["sample_token"])
+                    self.assertEqual(slot["synthetic"], result["provenance"]["synthetic"])
+                    self.assertEqual({"dataset", "synthetic"}, set(result["provenance"]))
+                    self.assertEqual({"rms", "kurtosis", "bpfo_amp"}, set(result["features"]))
+                    self.assertGreaterEqual(result["inference_ms"], 0)
+                    self.assertEqual((1024, 12000), (result["input_length"], result["sampling_rate"]))
+                    self.assertTrue(PRIVATE_KEYS.isdisjoint(result))
+                    req_ids.add(result["request_id"])
+            self.assertEqual(2, len(req_ids))
+
+    def test_load_once_and_backward_compatible_file_buffer_cli(self):
+        import torch
+        from model.infer import load_wave, predict
+
+        case = next(c for c in self.registry.cases if c.case_id == "normal_01")
+        with patch.object(torch, "load", wraps=torch.load) as loads:
+            service = InferenceService()
+            one = service.diagnose(case)
+            two = service.diagnose(case)
+            self.assertEqual(1, loads.call_count)
+        from_cli = predict(load_wave(case.case_id), BytesIO(DEFAULT_WEIGHTS.read_bytes()))
+        self.assertEqual(one["label_pred"], from_cli[0])
+        self.assertEqual(one["probs"], from_cli[2])
+        self.assertEqual(one["probs"], two["probs"])
+
+    def test_bad_request_wrong_position_missing_session_and_model(self):
+        with TemporaryDirectory() as temp:
+            with self.assertLogs("inspection", level="ERROR"):
+                inference, error = load_inference(Path(temp) / "missing.pt")
+        self.assertIsNone(inference)
+        with running_server(self.registry, model_error=error) as server:
+            _, health = request(server, "health")
+            self.assertFalse(health["model_ready"])
+            self.assertTrue(health["data_ready"])
+            query, _ = self.create_request(server)
+            for body, status, code in (
+                ({**query, "wave_path": "wave.csv"}, 400, "invalid_request"),
+                ({**query, "position": "9L"}, 400, "invalid_position"),
+                ({**query, "session_id": "S-missing"}, 404, "session_not_found"),
+                (query, 503, "model_unavailable"),
+            ):
+                with self.subTest(code=code):
+                    actual, result = request(server, "diagnose", body)
+                    self.assertEqual(status, actual)
+                    self.assertEqual(code, result["error_code"])
+
+    def test_invalid_checkpoint_is_not_ready(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "bad.pt"
+            path.write_bytes(b"invalid state_dict")
+            with self.assertLogs("inspection", level="ERROR"):
+                service, error = load_inference(path)
+        self.assertIsNone(service)
+        self.assertIn("初始化失败", error)
+
+    def test_waveform_read_errors_are_explicit(self):
+        case = self.registry.cases[0]
+        with TemporaryDirectory() as temp:
+            missing = Path(temp) / "wave.csv"
+            for data, status, code in (
+                (replace(case, sampling_rate=24000), 422, "invalid_sampling_rate"),
+                (replace(case, wave_path=missing), 404, "wave_missing"),
+                (replace(case, wave_sha256="changed"), 409, "wave_changed"),
+            ):
+                with self.subTest(code=code):
+                    with self.assertRaises(WaveformError) as error:
+                        self.inference.diagnose(data)
+                    self.assertEqual(status, error.exception.status)
+                    self.assertEqual(code, error.exception.code)
+
+    def test_timeout_leaves_health_available_and_does_not_queue_another_job(self):
+        release = Event()
+        original = self.inference.diagnose
+
+        def delayed(case):
+            release.wait(2)
+            return original(case)
+
+        with patch.object(self.inference, "diagnose", side_effect=delayed) as worker:
+            with running_server(self.registry, inference=self.inference, inference_timeout=0.03) as server:
+                query, _ = self.create_request(server)
+                try:
+                    with self.assertLogs("inspection", level="WARNING"):
+                        status, result = request(server, "diagnose", query)
+                    self.assertEqual(504, status)
+                    self.assertEqual("inference_timeout", result["error_code"])
+                    self.assertTrue(request(server, "health")[1]["model_ready"])
+                    status, result = request(server, "diagnose", query)
+                    self.assertEqual(503, status)
+                    self.assertEqual("model_busy", result["error_code"])
+                    self.assertEqual(1, worker.call_count)
+                finally:
+                    release.set()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,4 +1,4 @@
-﻿"""Read and verify the local case library independently of model dependencies."""
+"""Read and verify the local case library independently of model dependencies."""
 from dataclasses import dataclass
 from hashlib import sha256
 import json
@@ -6,11 +6,10 @@ import math
 from pathlib import Path
 
 
+from model.input_spec import LABELS, SAMPLE_RATE, WINDOW_SIZE
+
+
 POSITIONS = ("1L", "1R", "2L", "2R")
-# Match the training and CLI inference code. The live model loader must check this contract.
-LABELS = ("normal", "inner", "outer", "ball")
-WINDOW_SIZE = 1024
-SAMPLE_RATE = 12000
 
 
 @dataclass(frozen=True)

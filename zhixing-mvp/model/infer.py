@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""推理脚本骨架（F4）。
+"""单例 CNN 推理命令行。
 
 输入：data/cases/<case_id>/wave.csv（一列振动数据）
-输出：data/results/<case_id>.json（前端唯一读取的文件）
+输出：data/results/<case_id>.json（旧版回放格式）
 
 用法：python model/infer.py --case normal_01
 """
@@ -15,7 +15,10 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)  # 让 `python model/infer.py` 也能 import model.train / export_cases
-LABELS = ["normal", "inner", "outer", "ball"]
+from model.inference_service import DEFAULT_WEIGHTS, load_model_once, predict_with_model
+from model.input_spec import LABELS as MODEL_LABELS
+
+LABELS = list(MODEL_LABELS)
 
 
 def load_wave(case_id):
@@ -25,21 +28,10 @@ def load_wave(case_id):
     return np.loadtxt(path, delimiter=",").ravel().astype(np.float32)
 
 
-def predict(x):
-    """TODO: 加载 model/best.pt，取最后 1024 点，输出 (label, confidence, probs)。"""
-    import torch
-
-    from model.train import WIN, BearingCNN
-
-    net = BearingCNN()
-    net.load_state_dict(torch.load(os.path.join(ROOT, "model", "best.pt"), map_location="cpu"))
-    net.eval()
-    seg = x[-WIN:] if len(x) >= WIN else np.pad(x, (WIN - len(x), 0))
-    with torch.no_grad():
-        logit = net(torch.from_numpy(seg[None, None, :]))
-        prob = torch.softmax(logit, 1)[0].numpy()
-    i = int(prob.argmax())
-    return LABELS[i], float(prob[i]), {LABELS[k]: float(prob[k]) for k in range(4)}
+def predict(x, weights=None):
+    """Load weights for one CLI call. Pass a path or an existing file buffer."""
+    net = load_model_once(DEFAULT_WEIGHTS if weights is None else weights)
+    return predict_with_model(net, x)
 
 
 def main():

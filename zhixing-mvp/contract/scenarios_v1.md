@@ -1,4 +1,4 @@
-﻿# 场次服务 v1
+# 场次与诊断服务 v1
 
 运行 `python scenario_server.py`，默认监听本机 `127.0.0.1:8001`。服务启动时校验 `data/cases` 中的波形与元数据，并验证 `data/scenario.json` 的固定绑定。无效案例会记录在启动日志中；所选模式所需的案例不足时返回 503。需要重启服务才能读取更新后的案例库。
 
@@ -35,4 +35,28 @@
 | 415 | 请求内容类型错误。 |
 | 503 | 所选模式的有效案例不足。 |
 
-错误体包含 `error_code` 和 `message`。本阶段接口负责分配样本。在线诊断由后续阶段使用 `session_id` 和 `position` 接入。
+错误体包含 `error_code` 和 `message`。
+
+## 服务自检
+
+`GET /api/v1/health` 返回 `service_ready`、`model_ready`、`data_ready`、`model_version`、`model_error` 和版本信息。Python 启动时在 CPU 上读取并校验 `model/best.pt`，随后试跑一次前向。模型未就绪时仍可创建场次，诊断接口返回明确错误。
+
+## 现场诊断
+
+`POST /api/v1/diagnose`，请求体仅包含从场次获得的 `session_id` 和本次轴箱的 `position`。服务从这个绑定查找已登记的波形，核对文件的 SHA-256，再用内存中的 CNN 运行推理。预处理版本 `window1024-v1` 使用最后 1024 点，调用诊断接口的案例需要至少 1024 点并标注 12000 Hz。
+
+HTTP 200 响应包含 `request_id`、`session_id`、`position`、`sample_token`、`status: "ok"`、`label_pred`、`confidence`、`probs`、`features`、`inference_ms`、`sampling_rate`、`input_length`、`provenance` 及各版本字段。概率顺序为 `normal`、`inner`、`outer`、`ball`。置信度为最大概率。来源只有数据集和加噪标记。服务日志还记录内部案例 ID、波形哈希和模型哈希，可与请求编号对应。
+
+`inference_ms` 记录输入整理、CNN 前向和概率计算耗时。服务的 5 秒时限覆盖后台任务中的波形读取、推理和特征提取。若任务超时，仍在运行的底层计算会占住工作线程直至结束，期间额外请求会返回繁忙状态。 `policy_version` 目前为 `diagnosis-only-v1`，表示本接口只给出模型结果，无严重度判定。
+
+| 状态码 | 诊断相关错误 |
+|---|---|
+| 400 | 请求字段、位置或场次编号格式错误。 |
+| 404 | 场次不存在或已失效，或登记的波形文件缺失。 |
+| 409 | 波形内容已变化，需重启服务并新建场次。 |
+| 422 | 波形或采样率不符合预处理要求。 |
+| 500 | 推理失败。 |
+| 503 | 模型不可用、模型繁忙，或波形无法读取。 |
+| 504 | 推理任务超时。 |
+
+团结的场次和诊断 HTTP 客户端均固定到 `127.0.0.1:8001`，并禁用重定向。为让独立程序访问这个本机 HTTP 服务，Player Settings 允许明文 HTTP。[Unity 2022.3 的 HTTP 设置说明](https://docs.unity3d.com/cn/2022.3/ScriptReference/InsecureHttpOption.html)

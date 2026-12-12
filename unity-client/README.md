@@ -1,6 +1,6 @@
 # unity-client — 演示端工程
 
-轴箱轴承状态监测的 Unity 演示端。服务端场次通过本机 Python 服务分配样本。离线回放结果来自 `Assets/StreamingAssets/cases.json`。
+轴箱轴承状态监测的 Unity 演示端。服务端场次通过本机 Python 服务分配样本并运行 CNN。离线回放结果来自 `Assets/StreamingAssets/cases.json`。
 
 ## 引擎版本（必须一致）
 
@@ -47,7 +47,7 @@ unity-client/
 
 当前工位使用 [InspectionBogie.fbx](Assets/_Project/Models/InspectionBogie.fbx) 导入模型。用 WASD 走动、鼠标转向，靠近轴箱并对准后按 E 打开终端。工位按 Esc 可暂停并返回入口。
 
-- 「服务端场次」使用本地 Python 分配案例。先运行 [run_scenarios.bat](../zhixing-mvp/run_scenarios.bat)，保留服务窗口，再在工位入口选择分配模式、填写种子并创建场次。终端会显示样本来源和采样率。服务接口见[场次服务 v1](../zhixing-mvp/contract/scenarios_v1.md)。
+- 「服务端场次」使用本地 Python 分配案例。先运行 [run_scenarios.bat](../zhixing-mvp/run_scenarios.bat)，看到 `model_ready=True` 后保留窗口。再在工位入口选择分配模式、填写种子并创建场次。靠近轴箱按 E，并点击「运行 CNN 诊断」。终端会显示样本来源、预测类别和模型置信度。服务接口见[场次与诊断服务 v1](../zhixing-mvp/contract/scenarios_v1.md)。
 - 「进入离线回放工位」直接播放已发布的固定案例，在终端点击「运行诊断回放」可见预先生成的结果。
 
 旧程序化场景及建模工具位于 [旧版归档](../archive/legacy-procedural-bogie/README.md)。当前构建场景为 `InspectionWorkshop.unity`。
