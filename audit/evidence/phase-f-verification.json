@@ -1,0 +1,68 @@
+{
+  "package": {
+    "zip_sha256": "9d3e2ffdf802b47be758abefea2d991128ffb74911f9b5a1e11e4e07b05ea172",
+    "zip_bytes": 220127225,
+    "files": 6738,
+    "uncompressed_bytes": 694090323,
+    "longest_relative_path": 166,
+    "Player/BearingPHM.exe": "7e814d0d7d09daf3935be96ca8ecbbbc93b8309f731f12a19b96f0198a531886",
+    "Service/model/best.pt": "6ea2735fd61c020ea5733911cf0e2219dbe86a1a7aab2eb9299d9ca0ee31648d",
+    "启动检修.bat": "6f9549b4716af45819746aac2c8bc11a2d975fd9eb6f18882abed1afb8744eec",
+    "Service/launch_inspection.py": "7b9d2296b547a2839aaf7ec58781b64ab771fa387ead9578a5d6f215b716d78d",
+    "Player/BearingPHM_Data/StreamingAssets/cases.json": "dbea364c23f2346660fcb137f686816de2d92f2f0b110468425dd8c5322cba6d"
+  },
+  "cases": {
+    "normal_01": {
+      "truth": "normal",
+      "predicted": "normal",
+      "confidence": 0.999419,
+      "synthetic": false,
+      "runs": 10
+    },
+    "ball_01": {
+      "truth": "ball",
+      "predicted": "ball",
+      "confidence": 0.996,
+      "synthetic": false,
+      "runs": 7
+    },
+    "outer_01": {
+      "truth": "outer",
+      "predicted": "outer",
+      "confidence": 0.99897,
+      "synthetic": false,
+      "runs": 6
+    },
+    "inner_01": {
+      "truth": "inner",
+      "predicted": "inner",
+      "confidence": 0.99902,
+      "synthetic": false,
+      "runs": 6
+    },
+    "uncertain_01": {
+      "truth": "outer",
+      "predicted": "inner",
+      "confidence": 0.580113,
+      "synthetic": true,
+      "runs": 7
+    },
+    "warning_01": {
+      "truth": "outer",
+      "predicted": "outer",
+      "confidence": 0.884203,
+      "synthetic": true,
+      "runs": 4
+    }
+  },
+  "session_count": 10,
+  "operator": "scripted_simulation_cues",
+  "matched_orders": 40,
+  "http_status": {
+    "200": 771,
+    "201": 10
+  },
+  "mean_inference_ms": 4.522,
+  "model_correct": 33,
+  "script_correct": 40
+}

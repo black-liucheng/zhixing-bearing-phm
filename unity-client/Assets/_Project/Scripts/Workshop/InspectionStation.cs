@@ -44,7 +44,7 @@ namespace Zhixing.Workshop
         AxleBoxPart hover;
         CaseData pendingReplay;
         Font font;
-        GUIStyle panelText;
+        GUIStyle panelText, menuHeading, menuNote;
         float priorTimeScale;
         CursorLockMode priorLock;
         bool priorCursorVisible;
@@ -57,6 +57,13 @@ namespace Zhixing.Workshop
             Review = gameObject.AddComponent<InspectionReview>();
             Workflow = gameObject.AddComponent<InspectionWorkflow>();
             bogie.DiagnosisCompleted += OnReplay;
+            scenarioMenu = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-inspection-port") >= 0;
+        }
+
+        void Start()
+        {
+            if (InspectionAcceptance.TryStart(this)) return;
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-inspection-replay") >= 0) Enter();
         }
 
         public void Enter()
@@ -116,7 +123,7 @@ namespace Zhixing.Workshop
 
         void Update()
         {
-            if (CurrentView == View.Menu) return;
+            if (CurrentView == View.Menu || InspectionAcceptance.Running) return;
             if (CurrentView == View.Walking) frameTime = Mathf.Lerp(frameTime, Time.unscaledDeltaTime, 0.08f);
             if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -283,7 +290,7 @@ namespace Zhixing.Workshop
         {
             SetHover(null);
             CurrentView = view;
-            bool walking = view == View.Walking;
+            bool walking = view == View.Walking && !InspectionAcceptance.Running;
             if (walking) lockFrame = Time.frameCount;
             Cursor.lockState = walking ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !walking;
@@ -291,7 +298,7 @@ namespace Zhixing.Workshop
 
         void OnApplicationFocus(bool focused)
         {
-            if (!focused && CurrentView == View.Walking) Pause();
+            if (!focused && CurrentView == View.Walking && !InspectionAcceptance.Running) Pause();
         }
 
         void OnDestroy()
@@ -361,6 +368,8 @@ namespace Zhixing.Workshop
 
         void DrawMenu(float height)
         {
+            if (!Application.isEditor && GUI.Button(new Rect(18, 16, 112, 32), "退出程序"))
+                Application.Quit();
             if (!scenarioMenu)
             {
                 if (GUI.Button(new Rect(18, height - 110, 210, 38), "服务端场次")) scenarioMenu = true;
@@ -368,16 +377,33 @@ namespace Zhixing.Workshop
                 return;
             }
 
-            GUILayout.BeginArea(new Rect(18, height - 224, 360, 206), GUI.skin.box);
+            if (menuHeading == null)
+            {
+                menuHeading = new GUIStyle(GUI.skin.label) { font = font, fontSize = 22,
+                    alignment = TextAnchor.MiddleLeft, normal = { textColor = Color.white } };
+                menuNote = new GUIStyle(menuHeading) { fontSize = 14, wordWrap = true, richText = false,
+                    normal = { textColor = new Color32(183, 209, 216, 255) } };
+            }
+            var menu = new Rect(18, height - 322, 374, 304);
+            var tint = GUI.color;
+            GUI.color = new Color(0.07f, 0.12f, 0.14f, 0.97f);
+            GUI.DrawTexture(menu, Texture2D.whiteTexture);
+            GUI.color = new Color32(244, 174, 46, 255);
+            GUI.DrawTexture(new Rect(menu.x, menu.y, menu.width, 4), Texture2D.whiteTexture);
+            GUI.color = tint;
+            GUILayout.BeginArea(new Rect(menu.x + 14, menu.y + 10, menu.width - 28, menu.height - 20));
+            GUILayout.Label("轴箱检修训练", menuHeading, GUILayout.Height(32));
+            GUILayout.Label("本机 CNN 诊断   /   人工拆检   /   工单复盘", menuNote, GUILayout.Height(25));
+            GUILayout.Space(4);
             GUI.enabled = !IsCreatingScenario;
             selectedMode = GUILayout.Toolbar(selectedMode, ModeNames, GUILayout.Height(32));
-            GUILayout.Label("种子（相同种子可复现本局分配）");
+            GUILayout.Label("场次种子   ·   保留相同种子可重复训练", menuNote, GUILayout.Height(27));
             seedText = GUILayout.TextField(seedText, 12, GUILayout.Height(28));
             if (GUILayout.Button(IsCreatingScenario ? "正在创建…" : "创建场次并进入工位", GUILayout.Height(33)))
                 StartScenario(ModeIds[selectedMode], seedText);
-            if (!string.IsNullOrEmpty(ScenarioError)) GUILayout.Label(ScenarioError);
+            GUILayout.Label(ScenarioError ?? "进入工位后用 WASD 移动，靠近轴箱按 E。", menuNote, GUILayout.Height(44));
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("返回入口", GUILayout.Height(28)))
+            if (GUILayout.Button("返回入口", GUILayout.Height(30)))
             {
                 ScenarioError = null;
                 scenarioMenu = false;
@@ -445,6 +471,7 @@ namespace Zhixing.Workshop
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("继续检修    [Esc]", GUILayout.Height(34))) Resume();
             if (GUILayout.Button("返回主菜单", GUILayout.Height(32))) ReturnToMenu();
+            if (!Application.isEditor && GUILayout.Button("退出程序", GUILayout.Height(30))) Application.Quit();
         }
     }
 }

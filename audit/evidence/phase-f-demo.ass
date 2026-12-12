@@ -1,0 +1,24 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1708
+PlayResY: 960
+
+[V4+ Styles]
+Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
+Style: Caption,Microsoft YaHei,36,&H00EEF9FA,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,2,40,40,20,1
+
+[Events]
+Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
+Dialogue: 0,0:00:00.00,0:00:02.25,Caption,,0,0,0,,四类均衡  ·  选择场次，开始检修
+Dialogue: 0,0:00:02.25,0:00:04.00,Caption,,0,0,0,,靠近轴箱，按 E 打开终端
+Dialogue: 0,0:00:04.00,0:00:06.50,Caption,,0,0,0,,2L 轴箱  ·  读取波形，运行 CNN 初诊
+Dialogue: 0,0:00:06.50,0:00:10.88,Caption,,0,0,0,,纵剖观察  ·  黄虚线为正常轴线，青实线为当前滚子轴线
+Dialogue: 0,0:00:10.88,0:00:14.13,Caption,,0,0,0,,横剖观察  ·  旋转模型，比较滚子排列
+Dialogue: 0,0:00:14.13,0:00:16.38,Caption,,0,0,0,,展开轴承，逐件检查
+Dialogue: 0,0:00:16.38,0:00:18.88,Caption,,0,0,0,,聚焦滚动体，查看端面擦伤
+Dialogue: 0,0:00:18.88,0:00:21.13,Caption,,0,0,0,,时频图  ·  观察不同频率的能量变化
+Dialogue: 0,0:00:21.13,0:00:23.38,Caption,,0,0,0,,包络谱  ·  对照滚动体特征频率
+Dialogue: 0,0:00:23.38,0:00:26.00,Caption,,0,0,0,,提交人工判断后，核对仿真证据
+Dialogue: 0,0:00:26.00,0:00:28.38,Caption,,0,0,0,,选择处置方式，记录依据
+Dialogue: 0,0:00:28.38,0:00:31.13,Caption,,0,0,0,,生成教学工单，查看截止时间
+Dialogue: 0,0:00:31.13,0:00:35.13,Caption,,0,0,0,,四箱复盘  ·  玩家过程分与 AI 命中数分别展示

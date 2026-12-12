@@ -135,7 +135,16 @@ namespace Zhixing.Workshop
 
     static partial class ScenarioClient
     {
-        const string ApiRoot = "http://127.0.0.1:8001/api/v1/";
+        internal static readonly int Port = LocalPort();
+        static readonly string ApiRoot = "http://127.0.0.1:" + Port + "/api/v1/";
+
+        static int LocalPort()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int flag = Array.IndexOf(args, "-inspection-port");
+            return flag >= 0 && flag + 1 < args.Length && int.TryParse(args[flag + 1], out int value)
+                && value >= 1024 && value <= 65535 ? value : 8001;
+        }
         static readonly string[] Positions = { "1L", "1R", "2L", "2R" };
 
         [Serializable]
@@ -299,9 +308,11 @@ namespace Zhixing.Workshop
                 if (request.result != UnityWebRequest.Result.Success)
                 {
                     var error = Parse<ErrorResponse>(request.downloadHandler.text);
-                    failed(request.responseCode > 0
-                        ? (error?.message ?? "本机服务返回错误（HTTP " + request.responseCode + "）")
-                        : "本机服务连接失败或超时（127.0.0.1:8001）");
+                    if (request.responseCode <= 0 || request.responseCode == 502)
+                        failed("本机服务连接失败或超时，请重启检修程序。" +
+                            (request.responseCode == 502 ? "（HTTP 502）" : "（端口 " + Port + "）"));
+                    else
+                        failed(error?.message ?? "本机服务返回错误（HTTP " + request.responseCode + "）");
                     yield break;
                 }
 

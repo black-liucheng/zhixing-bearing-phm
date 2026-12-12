@@ -102,6 +102,8 @@ namespace Zhixing.Workshop
 
         public void ShowSectionPlane(bool transverse) => preview?.ShowSectionPlane(transverse);
 
+        internal void OrbitSection(Vector2 delta) => preview?.RotateSection(delta);
+
         public void ToggleSectionAxis() => showSectionAxis = !showSectionAxis;
 
         public void PerformStep(string step)
@@ -439,7 +441,7 @@ namespace Zhixing.Workshop
             {
                 if (evt.type == EventType.MouseDrag)
                 {
-                    if (InSection) preview.RotateSection(evt.delta);
+                    if (InSection) OrbitSection(evt.delta);
                     else if (dragButton == 0) preview.MovePart(dragged, new Vector2(evt.delta.x / image.width, evt.delta.y / image.height));
                     else preview.RotatePart(dragged, evt.delta);
                     evt.Use();

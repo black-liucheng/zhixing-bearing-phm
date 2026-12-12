@@ -1,0 +1,3 @@
+[WinBuild] engine=2022.3.61t15 scene=Assets/_Project/Scenes/InspectionWorkshop.unity target=StandaloneWindows64
+[WinBuild] result=Succeeded errors=0 warnings=0 bytes=100141206 duration_s=12.7
+[WinBuild] PASS player and StreamingAssets

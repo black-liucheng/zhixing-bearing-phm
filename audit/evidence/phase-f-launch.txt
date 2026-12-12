@@ -1,0 +1,5 @@
+2026-12-12 17:13:34,690 READY {'service_ready': True, 'model_ready': True, 'model_version': 'bearing-cnn-v1-6ea2735fd61c020e', 'model_error': None, 'data_ready': True, 'case_library_version': 'cases-v1-fa7c3280285a3656', 'preprocess_version': 'window1024-v1', 'policy_version': 'inspection-training-v1'} port=63543
+Initialize engine version: 2022.3.61t15 (08f812df7f0b)
+    Renderer: NVIDIA GeForce RTX 5060 Laptop GPU (ID=0x2d59)
+UnloadTime: 0.887300 ms
+MainWindowTitle=BearingPHM Responding=True

@@ -1,0 +1,1 @@
+C:\Users\LIU\Projects\zhixing-bearing-phm\.venv\Scripts\python.exe: can't open file 'C:\\Users\\LIU\\Projects\\zhixing-bearing-phm\\zhixing-mvp\\rules\\test_score.py': [Errno 2] No such file or directory

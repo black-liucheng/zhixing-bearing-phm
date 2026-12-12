@@ -1,0 +1,8 @@
+[InspectionCheck] mode=demo engine=2022.3.61t15 size=1707x886 gpu=NVIDIA GeForce RTX 5060 Laptop GPU
+[InspectionCheck] round=1 box=1L http_ms=18.21 cnn_ms=1.730
+[InspectionCheck] round=1 box=2L http_ms=13.78 cnn_ms=2.112
+[InspectionCheck] round=1 box=2R http_ms=20.44 cnn_ms=2.206
+[InspectionCheck] round=1 box=1R http_ms=31.45 cnn_ms=1.703
+[InspectionCheck] completed=1 mode=balanced orders=4 seconds=10.36 camera_frames=398 fps=38.4
+[InspectionCheck] sessions=1 diagnoses=4 http_mean_ms=20.97 http_p95_ms=31.45 fps=38.4
+[InspectionCheck] PASS mode=demo errors=0 demoFrames=281

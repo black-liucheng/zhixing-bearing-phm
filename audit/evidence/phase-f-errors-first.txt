@@ -1,0 +1,17 @@
+[InspectionCheck] mode=replay engine=2022.3.61t15 size=1280x720 gpu=NVIDIA GeForce RTX 5060 Laptop GPU
+[InspectionCheck] replay 1L
+[InspectionCheck] replay 2L
+[InspectionCheck] replay 2R
+[InspectionCheck] replay 1R
+[InspectionCheck] PASS mode=replay errors=0 demoFrames=0
+[InspectionCheck] mode=unavailable engine=2022.3.61t15 size=1280x720 gpu=NVIDIA GeForce RTX 5060 Laptop GPU
+[InspectionCheck] FAIL mode=unavailable System.InvalidOperationException: missing explicit startup error 本机服务返回错误（HTTP 502）
+[InspectionCheck] mode=invalid engine=2022.3.61t15 size=1280x720 gpu=NVIDIA GeForce RTX 5060 Laptop GPU
+[InspectionCheck] blocked 本机服务返回的数据格式有误，请确认已重启本版本的场次服务
+[InspectionCheck] PASS mode=invalid errors=0 demoFrames=0
+[InspectionCheck] mode=timeout engine=2022.3.61t15 size=1280x720 gpu=NVIDIA GeForce RTX 5060 Laptop GPU
+[InspectionCheck] blocked 本机服务连接失败或超时（127.0.0.1:52377）
+[InspectionCheck] PASS mode=timeout errors=0 demoFrames=0
+[InspectionCheck] mode=model engine=2022.3.61t15 size=1280x720 gpu=NVIDIA GeForce RTX 5060 Laptop GPU
+[InspectionCheck] blocked 模型未加载
+[InspectionCheck] PASS mode=model errors=0 demoFrames=0

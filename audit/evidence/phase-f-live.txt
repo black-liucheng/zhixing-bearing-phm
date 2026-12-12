@@ -1,0 +1,53 @@
+[InspectionCheck] mode=live engine=2022.3.61t15 size=1280x720 gpu=NVIDIA GeForce RTX 5060 Laptop GPU
+[InspectionCheck] round=1 box=1L http_ms=51.44 cnn_ms=14.174
+[InspectionCheck] round=1 box=2L http_ms=34.02 cnn_ms=4.377
+[InspectionCheck] round=1 box=2R http_ms=21.87 cnn_ms=2.309
+[InspectionCheck] round=1 box=1R http_ms=28.37 cnn_ms=3.680
+[InspectionCheck] completed=1 mode=balanced orders=4 seconds=2.06 camera_frames=0 fps=not_rendered
+[InspectionCheck] round=2 box=1L http_ms=24.20 cnn_ms=1.855
+[InspectionCheck] round=2 box=2L http_ms=36.31 cnn_ms=3.578
+[InspectionCheck] round=2 box=2R http_ms=34.34 cnn_ms=2.830
+[InspectionCheck] round=2 box=1R http_ms=30.63 cnn_ms=5.711
+[InspectionCheck] completed=2 mode=random orders=4 seconds=2.07 camera_frames=0 fps=not_rendered
+[InspectionCheck] round=3 box=1L http_ms=43.41 cnn_ms=7.874
+[InspectionCheck] round=3 box=2L http_ms=34.00 cnn_ms=3.094
+[InspectionCheck] round=3 box=2R http_ms=29.91 cnn_ms=3.836
+[InspectionCheck] round=3 box=1R http_ms=20.58 cnn_ms=2.048
+[InspectionCheck] completed=3 mode=fixed_demo orders=4 seconds=1.80 camera_frames=0 fps=not_rendered
+[InspectionCheck] round=4 box=1L http_ms=21.04 cnn_ms=1.750
+[InspectionCheck] round=4 box=2L http_ms=38.49 cnn_ms=13.277
+[InspectionCheck] round=4 box=2R http_ms=47.81 cnn_ms=12.387
+[InspectionCheck] round=4 box=1R http_ms=31.07 cnn_ms=2.470
+[InspectionCheck] completed=4 mode=balanced orders=4 seconds=2.24 camera_frames=0 fps=not_rendered
+[InspectionCheck] round=5 box=1L http_ms=26.30 cnn_ms=2.026
+[InspectionCheck] round=5 box=2L http_ms=30.21 cnn_ms=3.292
+[InspectionCheck] round=5 box=2R http_ms=45.15 cnn_ms=6.734
+[InspectionCheck] round=5 box=1R http_ms=31.00 cnn_ms=3.495
+[InspectionCheck] completed=5 mode=random orders=4 seconds=2.01 camera_frames=0 fps=not_rendered
+[InspectionCheck] round=6 box=1L http_ms=23.34 cnn_ms=3.065
+[InspectionCheck] round=6 box=2L http_ms=34.73 cnn_ms=4.646
+[InspectionCheck] round=6 box=2R http_ms=23.69 cnn_ms=2.026
+[InspectionCheck] round=6 box=1R http_ms=32.55 cnn_ms=3.913
+[InspectionCheck] completed=6 mode=fixed_demo orders=4 seconds=1.91 camera_frames=0 fps=not_rendered
+[InspectionCheck] round=7 box=1L http_ms=26.70 cnn_ms=4.462
+[InspectionCheck] round=7 box=2L http_ms=34.10 cnn_ms=4.624
+[InspectionCheck] round=7 box=2R http_ms=19.03 cnn_ms=1.925
+[InspectionCheck] round=7 box=1R http_ms=22.49 cnn_ms=2.040
+[InspectionCheck] completed=7 mode=balanced orders=4 seconds=1.87 camera_frames=0 fps=not_rendered
+[InspectionCheck] round=8 box=1L http_ms=29.75 cnn_ms=2.500
+[InspectionCheck] round=8 box=2L http_ms=31.85 cnn_ms=2.431
+[InspectionCheck] round=8 box=2R http_ms=25.50 cnn_ms=2.086
+[InspectionCheck] round=8 box=1R http_ms=33.75 cnn_ms=3.374
+[InspectionCheck] completed=8 mode=random orders=4 seconds=1.86 camera_frames=0 fps=not_rendered
+[InspectionCheck] round=9 box=1L http_ms=25.49 cnn_ms=4.385
+[InspectionCheck] round=9 box=2L http_ms=29.18 cnn_ms=5.135
+[InspectionCheck] round=9 box=2R http_ms=34.14 cnn_ms=6.377
+[InspectionCheck] round=9 box=1R http_ms=34.23 cnn_ms=2.975
+[InspectionCheck] completed=9 mode=fixed_demo orders=4 seconds=2.00 camera_frames=0 fps=not_rendered
+[InspectionCheck] round=10 box=1L http_ms=34.34 cnn_ms=2.981
+[InspectionCheck] round=10 box=2L http_ms=34.43 cnn_ms=4.171
+[InspectionCheck] round=10 box=2R http_ms=62.36 cnn_ms=12.789
+[InspectionCheck] round=10 box=1R http_ms=29.01 cnn_ms=4.165
+[InspectionCheck] completed=10 mode=balanced orders=4 seconds=2.23 camera_frames=0 fps=not_rendered
+[InspectionCheck] sessions=10 diagnoses=40 http_mean_ms=32.02 http_p95_ms=47.81 fps=not_rendered
+[InspectionCheck] PASS mode=live errors=0 demoFrames=0
