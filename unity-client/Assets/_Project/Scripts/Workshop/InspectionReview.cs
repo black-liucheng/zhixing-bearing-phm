@@ -17,9 +17,13 @@ namespace Zhixing.Workshop
         static readonly string[] Findings = { "normal", "inner", "outer", "ball", "unknown" };
         static readonly string[] FindingNames = { "正常", "内圈", "外圈", "滚动体", "不确定" };
         static readonly string[] Tools = { "三维观察", "时频图", "包络谱" };
+        static readonly string[] SectionPlanes = { "纵切（沿车轴）", "横切（垂直车轴）" };
+        static readonly string[] SectionParts = { "外壳", "外圈", "内圈", "滚动体", "保持架" };
         static readonly Color Muted = new Color32(167, 194, 204, 255);
         static readonly Color Accent = new Color32(117, 219, 220, 255);
         static readonly Color Border = new Color32(50, 74, 84, 255);
+        static readonly Color ReferenceLine = new Color32(255, 203, 117, 255);
+        static readonly Color ActualLine = new Color32(102, 237, 231, 255);
 
         readonly Dictionary<int, ReviewSignalView> charts = new Dictionary<int, ReviewSignalView>();
         readonly Dictionary<int, string> chartErrors = new Dictionary<int, string>();
@@ -29,6 +33,7 @@ namespace Zhixing.Workshop
         BearingReviewView preview;
         int generation, selected = -1, finding = -1, final = -1, tool;
         int dragged = -1, dragButton = -1, dragControl;
+        bool showSectionAxis;
         GUIStyle note, heading, small, progress, card, selectedCard;
 
         public ReviewSnapshot Snapshot { get; private set; }
@@ -37,6 +42,7 @@ namespace Zhixing.Workshop
         public string Error { get; private set; }
         public Renderer EvidenceRenderer => preview?.EvidenceRenderer;
         public ReviewSignal CurrentSignal => charts.TryGetValue(selected, out var chart) ? chart.Data : null;
+        public bool InSection => preview?.IsSection == true;
         bool Exposed => Snapshot?.HasStep("expose_bearing") == true;
 
         public void Open(ScenarioSession currentSession, ScenarioSlot currentSlot, AxleBoxPart box)
@@ -67,6 +73,7 @@ namespace Zhixing.Workshop
             IsBusy = false;
             selected = finding = final = -1;
             tool = 0;
+            showSectionAxis = false;
         }
 
         void OnDestroy() => Close();
@@ -92,6 +99,10 @@ namespace Zhixing.Workshop
             tool = index;
             if (tool != 0) EnsureSignal();
         }
+
+        public void ShowSectionPlane(bool transverse) => preview?.ShowSectionPlane(transverse);
+
+        public void ToggleSectionAxis() => showSectionAxis = !showSectionAxis;
 
         public void PerformStep(string step)
         {
@@ -131,7 +142,8 @@ namespace Zhixing.Workshop
             if (result == null) yield break;
             Snapshot = result;
             if (part >= 0) selected = part;
-            preview.Apply(Snapshot, selected);
+            try { preview.Apply(Snapshot, selected); }
+            catch (InvalidOperationException exception) { Error = exception.Message; }
             if (tool != 0) EnsureSignal();
         }
 
@@ -161,7 +173,7 @@ namespace Zhixing.Workshop
             GUILayout.Label("轴箱拆检台   /   " + slot?.position, heading);
             GUILayout.FlexibleSpace();
             if (Snapshot != null)
-                GUILayout.Label(Snapshot.Revealed ? "已揭示" : $"已查零件 {InspectedCount()} / {Parts.Length}",
+                GUILayout.Label(InSection ? "装配剖面" : Snapshot.Revealed ? "已揭示" : $"已查零件 {InspectedCount()} / {Parts.Length}",
                     progress, GUILayout.Width(128), GUILayout.Height(32));
             GUILayout.EndHorizontal();
             var rule = GUILayoutUtility.GetRect(1, 1, GUILayout.ExpandWidth(true));
@@ -172,7 +184,9 @@ namespace Zhixing.Workshop
             float right = width - left - 18;
             GUILayout.BeginHorizontal();
             GUILayout.BeginVertical(GUILayout.Width(left));
-            DrawBench(left, Mathf.Max(198, height - 182));
+            float viewportHeight = Mathf.Max(198, height - 182);
+            if (InSection) DrawSectionBench(left, viewportHeight);
+            else DrawBench(left, viewportHeight);
             GUILayout.EndVertical();
             GUILayout.Space(18);
 
@@ -181,6 +195,7 @@ namespace Zhixing.Workshop
             {
                 var diagnosis = Snapshot.diagnosis;
                 GUILayout.Label("AI 初诊   " + NameOf(diagnosis.label_pred) + "   " + diagnosis.confidence.ToString("P2"), line);
+                if (InSection) DrawSectionKey();
                 if (Exposed) DrawPartSelector(right);
                 if (Snapshot.Revealed) DrawRevealed(line);
                 else DrawSteps(line);
@@ -262,6 +277,73 @@ namespace Zhixing.Workshop
             }
         }
 
+        void DrawSectionBench(float width, float height)
+        {
+            int orientation = preview.IsTransverse ? 1 : 0;
+            int next = GUILayout.Toolbar(orientation, SectionPlanes, GUILayout.Height(30));
+            if (next != orientation) ShowSectionPlane(next == 1);
+            var viewport = GUILayoutUtility.GetRect(width, height);
+            Fill(viewport, new Color32(13, 24, 31, 255));
+            if (preview.Image != null)
+            {
+                Rect image = Fit(viewport, (float)preview.Image.width / preview.Image.height);
+                GUI.DrawTexture(image, preview.Image);
+                if (showSectionAxis && Event.current.type == EventType.Repaint) DrawSectionAxis(image);
+                HandleViewport(image);
+            }
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(showSectionAxis ? "隐藏轴线对照" : "显示轴线对照", GUILayout.Height(28)))
+                ToggleSectionAxis();
+            if (GUILayout.Button("复位视图", GUILayout.Height(28))) preview.ResetView();
+            GUILayout.EndHorizontal();
+            GUILayout.Label("拖拽旋转  ·  滚轮缩放", note);
+        }
+
+        void DrawSectionKey()
+        {
+            GUILayout.Space(6);
+            for (int i = 0; i < SectionParts.Length; i++)
+            {
+                GUILayout.BeginHorizontal();
+                var chip = GUILayoutUtility.GetRect(12, 26, GUILayout.Width(12), GUILayout.Height(26));
+                Fill(new Rect(chip.x, chip.y + 8, 12, 10), BearingSection.Colors[i]);
+                GUILayout.Label(SectionParts[i], note, GUILayout.Height(26));
+                GUILayout.EndHorizontal();
+            }
+            if (showSectionAxis)
+            {
+                GUILayout.Label("黄虚线  正常轴线    青实线  当前轴线", note);
+            }
+            GUILayout.Space(10);
+        }
+
+        void DrawSectionAxis(Rect image)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                bool actual = i == 0;
+                if (!preview.ProjectRollerAxis(actual, out var from, out var to)) continue;
+                var start = image.position + new Vector2(from.x * image.width, (1 - from.y) * image.height);
+                var end = image.position + new Vector2(to.x * image.width, (1 - to.y) * image.height);
+                var delta = end - start;
+                if (actual) DrawLine(image, start, delta, ActualLine);
+                else
+                    for (int segment = 0; segment < 8; segment++)
+                        DrawLine(image, start + delta * (segment / 8f), delta * 0.078f, ReferenceLine);
+            }
+        }
+
+        static void DrawLine(Rect viewport, Vector2 from, Vector2 delta, Color color)
+        {
+            int length = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(Mathf.Abs(delta.x), Mathf.Abs(delta.y))));
+            for (int i = 0; i <= length; i++)
+            {
+                var point = from + delta * (i / (float)length);
+                if (viewport.Contains(point))
+                    Fill(new Rect(Mathf.Floor(point.x) - 1, Mathf.Floor(point.y) - 1, 2, 2), color);
+            }
+        }
+
         void DrawPartSelector(float width)
         {
             bool enabled = GUI.enabled;
@@ -309,7 +391,10 @@ namespace Zhixing.Workshop
                     if (GUILayout.Button("打开外罩", GUILayout.Height(35))) PerformStep("open_cover");
                     break;
                 case "cover_opened":
-                    if (GUILayout.Button("暴露并展开轴承", GUILayout.Height(35))) PerformStep("expose_bearing");
+                    if (GUILayout.Button("完成剖面观察", GUILayout.Height(35))) PerformStep("inspect_section");
+                    break;
+                case "section_inspected":
+                    if (GUILayout.Button("展开轴承，逐件检查", GUILayout.Height(35))) PerformStep("expose_bearing");
                     break;
                 case "bearing_exposed":
                 case "component_inspection":
@@ -349,11 +434,12 @@ namespace Zhixing.Workshop
         {
             var evt = Event.current;
             int control = GUIUtility.GetControlID(FocusType.Passive, image);
-            if (GUIUtility.hotControl == control && dragged >= 0)
+            if (GUIUtility.hotControl == control && dragControl == control)
             {
                 if (evt.type == EventType.MouseDrag)
                 {
-                    if (dragButton == 0) preview.MovePart(dragged, new Vector2(evt.delta.x / image.width, evt.delta.y / image.height));
+                    if (InSection) preview.RotateSection(evt.delta);
+                    else if (dragButton == 0) preview.MovePart(dragged, new Vector2(evt.delta.x / image.width, evt.delta.y / image.height));
                     else preview.RotatePart(dragged, evt.delta);
                     evt.Use();
                 }
@@ -370,7 +456,15 @@ namespace Zhixing.Workshop
                 preview.AdjustZoom(evt.delta.y);
                 evt.Use();
             }
-            if (evt.type != EventType.MouseDown || (evt.button != 0 && evt.button != 1) || !Exposed || IsBusy) return;
+            if (evt.type != EventType.MouseDown || (evt.button != 0 && evt.button != 1) || IsBusy) return;
+            if (InSection)
+            {
+                GUIUtility.hotControl = dragControl = control;
+                dragButton = evt.button;
+                evt.Use();
+                return;
+            }
+            if (!Exposed) return;
             Vector2 local = evt.mousePosition - image.position;
             int hit = preview.Pick(new Vector2(local.x / image.width, local.y / image.height));
             int part = evt.button == 1 && selected >= 0 ? selected : hit;

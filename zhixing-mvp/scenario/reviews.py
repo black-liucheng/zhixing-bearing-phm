@@ -7,14 +7,14 @@ from model.input_spec import LABELS
 from .errors import ScenarioError
 
 
-REVIEW_VERSION = "simulated-review-v2"
+REVIEW_VERSION = "simulated-review-v3"
 COMPONENT_STEPS = ("inspect_outer", "inspect_inner", "inspect_rollers", "inspect_cage")
 SURFACE_CUES = {
     "outer_damage": ("inspect_outer", "local_pits"),
     "inner_damage": ("inspect_inner", "surface_line"),
     "roller_damage": ("inspect_rollers", "scored_surface"),
 }
-REQUIRED_STEPS = ("open_cover", "expose_bearing", *COMPONENT_STEPS, "record_evidence")
+REQUIRED_STEPS = ("open_cover", "inspect_section", "expose_bearing", *COMPONENT_STEPS, "record_evidence")
 FINDINGS = (*LABELS, "unknown")
 LOG = logging.getLogger("inspection")
 
@@ -41,7 +41,9 @@ class Review:
             return
         if step == "open_cover" and self.state == "not_started":
             state = "cover_opened"
-        elif step == "expose_bearing" and self.state == "cover_opened":
+        elif step == "inspect_section" and self.state == "cover_opened":
+            state = "section_inspected"
+        elif step == "expose_bearing" and self.state == "section_inspected":
             state = "bearing_exposed"
         elif step in COMPONENT_STEPS and self.state in ("bearing_exposed", "component_inspection"):
             state = "component_inspection"
@@ -96,6 +98,8 @@ class Review:
             "steps_completed": list(self.steps_completed),
             "diagnosis": dict(self.diagnosis),
         }
+        if "open_cover" in self.steps_completed:
+            result["section"] = {"roller_skew_degrees": 14 if cue == "scored_surface" else 0}
         if self.state == "truth_revealed":
             result.update(
                 label_true=slot.case.label,

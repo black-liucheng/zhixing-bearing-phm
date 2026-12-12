@@ -18,11 +18,16 @@ namespace Zhixing.Workshop
         readonly ReviewSurface[][] surfaces = new ReviewSurface[3][];
         readonly float[] detailSizes = new float[4];
         readonly float[] rollerDetailSizes;
-        readonly Vector3 housingPosition, fittingsPosition, away, center;
+        readonly Vector3 center, axle, radial, rollerCenter;
+        readonly Vector3 rollerRestPosition;
+        readonly Quaternion rollerRestRotation;
         readonly float side;
         readonly Camera camera;
         readonly RenderTexture target;
         readonly MaterialPropertyBlock tint = new MaterialPropertyBlock();
+        BearingSection section;
+        Vector2 sectionOrbit;
+        float rollerSkew;
         bool exposed;
         int focusedPart = -1;
         int rollerIndex;
@@ -32,6 +37,8 @@ namespace Zhixing.Workshop
         public Renderer EvidenceRenderer { get; private set; }
         public bool IsFocused => focusedPart >= 0;
         public bool IsRollerFocused => focusedPart == 2;
+        public bool IsSection { get; private set; }
+        public bool IsTransverse { get; private set; }
         public int RollerIndex => rollerIndex;
         public int RollerCount => renderers[2].Length;
 
@@ -70,11 +77,14 @@ namespace Zhixing.Workshop
                     rotation[i] = Quaternion.identity;
                 }
                 rollerDetailSizes = Array.ConvertAll(renderers[2], roller => roller.bounds.extents.magnitude * 1.22f);
-                housingPosition = housing.position;
-                fittingsPosition = fittings.position;
                 side = Mathf.Sign(source.bodyRenderer.bounds.center.x);
-                away = Vector3.right * side * 0.4f;
+                axle = Vector3.right * side;
                 center = assembled[0];
+                var roller = CueRenderer(2);
+                rollerCenter = roller.bounds.center;
+                radial = Vector3.ProjectOnPlane(rollerCenter - center, axle).normalized;
+                rollerRestPosition = roller.transform.localPosition;
+                rollerRestRotation = roller.transform.localRotation;
                 for (int part = 0; part < surfaces.Length; part++)
                 {
                     surfaces[part] = Array.ConvertAll(renderers[part], renderer => new ReviewSurface(renderer, side));
@@ -103,13 +113,20 @@ namespace Zhixing.Workshop
 
         public void Apply(ReviewSnapshot snapshot, int selected)
         {
-            bool coverOpen = snapshot != null && snapshot.state != "not_started";
-            exposed = coverOpen && snapshot.state != "cover_opened";
-            housing.position = housingPosition + (coverOpen ? away : Vector3.zero);
-            fittings.position = fittingsPosition + (coverOpen ? away : Vector3.zero);
+            bool coverOpen = snapshot?.HasStep("open_cover") == true;
+            exposed = snapshot?.HasStep("expose_bearing") == true;
+            bool sectionVisible = coverOpen && !exposed;
+            if (IsSection != sectionVisible)
+            {
+                IsSection = sectionVisible;
+                zoom = 1;
+                AimCamera();
+            }
+            if (!IsSection) section?.Restore();
             housing.gameObject.SetActive(!exposed);
-            fittings.gameObject.SetActive(!exposed);
-            bearing.gameObject.SetActive(exposed);
+            fittings.gameObject.SetActive(!exposed && !IsSection);
+            bearing.gameObject.SetActive(exposed || IsSection);
+            SetRollerSkew(snapshot?.section?.roller_skew_degrees ?? 0);
 
             var observations = snapshot?.observations;
             if (observations != null)
@@ -144,7 +161,40 @@ namespace Zhixing.Workshop
                         Paint(renderer, chosen ? Selection : (Color?)null);
                 }
             }
+            if (IsSection)
+            {
+                if (section == null)
+                    section = new BearingSection(housing.GetComponent<Renderer>(), renderers, center, axle, radial);
+                section.Show(IsTransverse);
+            }
             Render();
+        }
+
+        public void ShowSectionPlane(bool transverse)
+        {
+            if (!IsSection || IsTransverse == transverse) return;
+            IsTransverse = transverse;
+            section.Show(IsTransverse);
+            ResetView();
+        }
+
+        public void RotateSection(Vector2 delta)
+        {
+            if (!IsSection) return;
+            sectionOrbit.x = Mathf.Clamp(sectionOrbit.x + delta.x * 0.38f, -55, 55);
+            sectionOrbit.y = Mathf.Clamp(sectionOrbit.y - delta.y * 0.38f, -38, 38);
+            AimCamera();
+            Render();
+        }
+
+        public bool ProjectRollerAxis(bool actual, out Vector2 from, out Vector2 to)
+        {
+            from = to = default;
+            if (!IsSection || camera == null) return false;
+            var direction = actual ? RollerTilt(rollerSkew) * axle : axle;
+            from = camera.WorldToViewportPoint(rollerCenter - direction * 0.060f);
+            to = camera.WorldToViewportPoint(rollerCenter + direction * 0.060f);
+            return true;
         }
 
         public void Focus(int part)
@@ -159,6 +209,19 @@ namespace Zhixing.Workshop
         void AimCamera()
         {
             if (camera == null) return;
+            if (IsSection)
+            {
+                var direction = IsTransverse ? axle * 1.48f + Vector3.up * 0.30f + radial * 0.32f :
+                    Vector3.up * 1.40f + axle * 0.30f + radial * 0.20f;
+                var up = IsTransverse ? Vector3.up : -radial;
+                var basis = Quaternion.LookRotation(-direction, up);
+                var orbit = Quaternion.AngleAxis(sectionOrbit.x, basis * Vector3.up) *
+                    Quaternion.AngleAxis(sectionOrbit.y, basis * Vector3.right);
+                var aim = center + axle * 0.065f;
+                camera.transform.position = aim + orbit * direction;
+                camera.transform.LookAt(aim, orbit * up);
+                return;
+            }
             var offset = IsRollerFocused ? new Vector3(side * 1.50f, 0.43f, 0.63f) :
                 new Vector3(side * 1.24f, 0.70f, 0.95f);
             camera.transform.position = center + offset;
@@ -201,6 +264,8 @@ namespace Zhixing.Workshop
         public void ResetView()
         {
             zoom = 1;
+            sectionOrbit = Vector2.zero;
+            if (IsSection) AimCamera();
             for (int i = 0; i < offsets.Length; i++)
             {
                 offsets[i] = Vector2.zero;
@@ -256,6 +321,7 @@ namespace Zhixing.Workshop
         {
             get
             {
+                if (IsSection) return (IsTransverse ? 0.245f : 0.265f) / zoom;
                 if (IsRollerFocused) return rollerDetailSizes[rollerIndex] / zoom;
                 if (IsFocused) return detailSizes[focusedPart] / zoom;
                 return (exposed ? 0.51f : 0.40f) / zoom;
@@ -294,14 +360,21 @@ namespace Zhixing.Workshop
         void ApplySurface(int part, string cue)
         {
             if (part < 0 || part >= surfaces.Length) return;
-            var surface = surfaces[part][0];
-            if (surface.ApplyDamage(cue) && part == 2)
-            {
-                // Tilt this simulated example at the roller's own center.
-                var renderer = surface.Renderer;
-                var pivot = renderer.bounds.center;
-                renderer.transform.RotateAround(pivot, Vector3.forward, side * 9f);
-            }
+            surfaces[part][0].ApplyDamage(cue);
+        }
+
+        Quaternion RollerTilt(float degrees) => Quaternion.AngleAxis(degrees, Vector3.Cross(axle, radial));
+
+        void SetRollerSkew(float degrees)
+        {
+            if (Mathf.Approximately(degrees, rollerSkew)) return;
+            section?.Restore();
+            rollerSkew = degrees;
+            var roller = CueRenderer(2).transform;
+            roller.localPosition = rollerRestPosition;
+            roller.localRotation = rollerRestRotation;
+            var pivot = roller.TransformPoint(roller.GetComponent<MeshFilter>().sharedMesh.bounds.center);
+            roller.RotateAround(pivot, Vector3.Cross(axle, radial), rollerSkew);
         }
 
         void Paint(Renderer renderer, Color? color)
@@ -319,6 +392,7 @@ namespace Zhixing.Workshop
 
         public void Dispose()
         {
+            section?.Dispose();
             foreach (var group in surfaces)
                 if (group != null)
                     foreach (var surface in group) surface?.Dispose();

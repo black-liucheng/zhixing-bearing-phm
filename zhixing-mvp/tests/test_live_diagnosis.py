@@ -219,6 +219,35 @@ class LiveDiagnosisTests(unittest.TestCase):
                 self.assertFalse(result["operator_correct"])
                 self.assertEqual(expected[result["label_true"]], (result["evidence_key"], result["fault_part"]))
 
+    def test_assembly_section_precedes_disassembly_and_preserves_blind_review(self):
+        with running_server(self.registry, inference=self.inference) as server:
+            _, session = request(server, "scenarios", {**FIXED, "mode": "balanced"})
+            for position, degrees in (("1L", 0), ("2L", 14)):
+                query = {"session_id": session["session_id"], "position": position}
+                self.assertEqual(200, request(server, "diagnose", query)[0])
+                _, review = request(server, "review/start", query)
+                self.assertNotIn("section", review)
+                details = {**query, "inspection_id": review["inspection_id"]}
+
+                status, error = request(server, "review/step", {**details, "step": "inspect_section"})
+                self.assertEqual((409, "review_step_out_of_order"), (status, error["error_code"]))
+                status, section = request(server, "review/step", {**details, "step": "open_cover"})
+                self.assertEqual((200, "cover_opened", {"roller_skew_degrees": degrees}),
+                                 (status, section["state"], section["section"]))
+                self.assertEqual([], section["observations"])
+                self.assertTrue(PRIVATE_KEYS.isdisjoint(section))
+                status, error = request(server, "review/step", {**details, "step": "expose_bearing"})
+                self.assertEqual((409, "review_step_out_of_order"), (status, error["error_code"]))
+
+                step = {**details, "step": "inspect_section"}
+                status, inspected = request(server, "review/step", step)
+                self.assertEqual((200, "section_inspected"), (status, inspected["state"]))
+                self.assertEqual((200, inspected), request(server, "review/step", step))
+                self.assertEqual((200, inspected), request(server, "review/start", query))
+                status, exposed = request(server, "review/step", {**details, "step": "expose_bearing"})
+                self.assertEqual((200, "bearing_exposed", section["section"]),
+                                 (status, exposed["state"], exposed["section"]))
+
     def test_review_charts_use_session_waveform_and_only_return_observed_surface_cues(self):
         with running_server(self.registry, inference=self.inference) as server:
             query, _ = self.create_request(server, "2L")
@@ -228,7 +257,7 @@ class LiveDiagnosisTests(unittest.TestCase):
             self.assertEqual([], review["observations"])
             status, error = request(server, "review/signal", {**details, "part": "outer"})
             self.assertEqual((409, "review_part_required"), (status, error["error_code"]))
-            for step in ("open_cover", "expose_bearing", "inspect_inner"):
+            for step in ("open_cover", "inspect_section", "expose_bearing", "inspect_inner"):
                 self.assertEqual(200, request(server, "review/step", {**details, "step": step})[0])
             _, review = request(server, "review/step", {**details, "step": "inspect_outer"})
             self.assertEqual({"inspect_outer": "local_pits", "inspect_inner": "even_surface"},
@@ -251,7 +280,7 @@ class LiveDiagnosisTests(unittest.TestCase):
             self.assertEqual(200, request(server, "diagnose", normal_query)[0])
             _, normal = request(server, "review/start", normal_query)
             normal_details = {**normal_query, "inspection_id": normal["inspection_id"]}
-            for step in ("open_cover", "expose_bearing", "inspect_outer"):
+            for step in ("open_cover", "inspect_section", "expose_bearing", "inspect_outer"):
                 _, normal = request(server, "review/step", {**normal_details, "step": step})
             self.assertEqual([{"step": "inspect_outer", "surface": "even_surface"}], normal["observations"])
             _, normal_chart = request(server, "review/signal", {**normal_details, "part": "outer"})

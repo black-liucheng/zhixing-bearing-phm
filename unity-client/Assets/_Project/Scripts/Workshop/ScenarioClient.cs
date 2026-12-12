@@ -101,6 +101,12 @@ namespace Zhixing.Workshop
     }
 
     [Serializable]
+    public class ReviewSection
+    {
+        public float roller_skew_degrees;
+    }
+
+    [Serializable]
     public class ReviewSnapshot
     {
         public string inspection_id;
@@ -112,6 +118,7 @@ namespace Zhixing.Workshop
         public string[] steps_completed;
         public ReviewDiagnosis diagnosis;
         public ReviewObservation[] observations;
+        public ReviewSection section;
         public string label_true;
         public string fault_part;
         public string evidence_kind;
@@ -122,7 +129,7 @@ namespace Zhixing.Workshop
         public string final_finding;
 
         public bool Revealed => state == "truth_revealed";
-        public bool HasStep(string step) => Array.IndexOf(steps_completed, step) >= 0;
+        public bool HasStep(string step) => steps_completed != null && Array.IndexOf(steps_completed, step) >= 0;
     }
 
     static class ScenarioClient
@@ -255,8 +262,11 @@ namespace Zhixing.Workshop
         {
             return Post<ReviewSnapshot>("review/" + action, payload, 5, review =>
                 review != null && review.position == slot.position && review.sample_token == slot.sample_token &&
-                review.review_version == "simulated-review-v2" && !string.IsNullOrEmpty(review.inspection_id) &&
-                review.diagnosis != null && review.required_steps?.Length == 7 && review.steps_completed != null &&
+                review.review_version == "simulated-review-v3" && !string.IsNullOrEmpty(review.inspection_id) &&
+                review.diagnosis != null && review.required_steps?.Length == 8 && review.steps_completed != null &&
+                Array.IndexOf(review.required_steps, "inspect_section") >= 0 &&
+                (!review.HasStep("open_cover") || review.section != null &&
+                    review.section.roller_skew_degrees >= 0 && review.section.roller_skew_degrees <= 45) &&
                 (review.Revealed
                     ? review.evidence_kind == "simulated_label_mapping" && review.source_type == slot.source_type
                     : string.IsNullOrEmpty(review.evidence_key) && string.IsNullOrEmpty(review.label_true)),

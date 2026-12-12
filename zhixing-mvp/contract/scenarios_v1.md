@@ -72,9 +72,9 @@ HTTP 200 响应包含 `request_id`、`session_id`、`position`、`sample_token`�
 | `/api/v1/review/reveal` | `session_id`、`position`、`inspection_id`、`steps_completed`、`operator_finding` | 同时核对客户端步骤清单与服务端进度，然后记录人工判断并揭示真值。 |
 | `/api/v1/review/finalize` | `session_id`、`position`、`inspection_id`、`final_finding` | 揭示后保存复核后的结论。 |
 
-步骤是 `open_cover`、`expose_bearing`、`inspect_outer`、`inspect_inner`、`inspect_rollers`、`inspect_cage`、`record_evidence`。状态顺序为 `not_started` → `cover_opened` → `bearing_exposed` → `component_inspection` → `evidence_recorded` → `review_submitted` → `truth_revealed`。最后两次状态写入在同一个请求中完成。
+步骤是 `open_cover`、`inspect_section`、`expose_bearing`、`inspect_outer`、`inspect_inner`、`inspect_rollers`、`inspect_cage`、`record_evidence`。状态顺序为 `not_started` → `cover_opened` → `section_inspected` → `bearing_exposed` → `component_inspection` → `evidence_recorded` → `review_submitted` → `truth_revealed`。最后两次状态写入在同一个请求中完成。
 
-成功响应为 HTTP 200，包含 `inspection_id`、`position`、`sample_token`、`review_version`、`state`、`required_steps`、`steps_completed`、`observations` 及原 `diagnosis`。观察字段从 `simulated-review-v2` 起提供。每项为已检查零件的 `step` 和仿真外观 `surface`。只有揭示后才返回 `label_true`、`fault_part`、`evidence_key`、`evidence_kind`、`source_type`、`operator_finding`、`operator_correct` 和 `final_finding`。其中 `evidence_kind` 为 `simulated_label_mapping`，`final_finding` 在保存前为 null。两种人工结论都可选 CNN 四类或 `unknown`。保持架可以观察，分类仍为现有四类。
+成功响应为 HTTP 200，包含 `inspection_id`、`position`、`sample_token`、`review_version`、`state`、`required_steps`、`steps_completed`、`observations` 及原 `diagnosis`。每项观察为已检查零件的 `step` 和仿真外观 `surface`。`simulated-review-v3` 从 `open_cover` 起返回 `section.roller_skew_degrees`，用于装配剖面的教学姿态。只有揭示后才返回 `label_true`、`fault_part`、`evidence_key`、`evidence_kind`、`source_type`、`operator_finding`、`operator_correct` 和 `final_finding`。其中 `evidence_kind` 为 `simulated_label_mapping`，`final_finding` 在保存前为 null。两种人工结论都可选 CNN 四类或 `unknown`。保持架可以观察，分类仍为现有四类。
 
 跳步、缺少诊断和试图改写已提交的判断返回 409。错误轴箱或拆检编号返回 404。相同提交可安全重试。进度、原判断与最终结论随场次保存在内存中，服务会记录各次状态变化。
 

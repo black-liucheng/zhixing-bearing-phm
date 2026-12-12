@@ -1,0 +1,120 @@
+﻿[StationCheck] PASS no replay loaded at startup
+[StationCheck] PASS explicit offline replay still loads
+[StationCheck] PASS old replay cleared on return
+[StationCheck] PASS server error stays on menu
+[StationCheck] PASS created local session
+[StationCheck] PASS single inspection camera
+[StationCheck] PASS four interaction targets
+[StationCheck] PASS 1L visual housing uses Assets/_Project/Models/InspectionBogie.fbx
+[StationCheck] PASS 1R visual housing uses Assets/_Project/Models/InspectionBogie.fbx
+[StationCheck] PASS 2L visual housing uses Assets/_Project/Models/InspectionBogie.fbx
+[StationCheck] PASS 2R visual housing uses Assets/_Project/Models/InspectionBogie.fbx
+[StationCheck] Imported model bounds Center: (0.00, 0.64, 0.00), Extents: (1.25, 0.56, 1.70)
+[StationCheck] PASS walk and imported bogie collision
+[StationCheck] PASS pause
+[StationCheck] PASS resume
+[StationCheck] PASS 1L centre ray
+[StationCheck] PASS 1L terminal opened
+[StationCheck] PASS 1L review requires successful diagnosis
+[StationCheck] PASS 1L reads only its session slot
+[StationCheck] PASS 1L real request completed without replay
+[StationCheck] PASS 1L live inference response
+[StationCheck] live 1L normal 0.999419 bearing-cnn-v1-6ea2735fd61c020e 1.434 ms
+[StationCheck] PASS 1L opens intact review without truth:
+[StationCheck] PASS 1L cannot submit before steps
+[StationCheck] PASS 1L recorded open_cover with truth hidden
+[StationCheck] PASS 1L recorded inspect_section with truth hidden
+[StationCheck] PASS 1L recorded expose_bearing with truth hidden
+[StationCheck] PASS 1L recorded inspect_inner with truth hidden
+[StationCheck] PASS 1L recorded inspect_outer with truth hidden
+[StationCheck] PASS 1L recorded inspect_rollers with truth hidden
+[StationCheck] PASS 1L recorded inspect_cage with truth hidden
+[StationCheck] PASS 1L recorded record_evidence with truth hidden
+[StationCheck] PASS 1L reveals truth after operator submission:
+[StationCheck] PASS 1L normal has no damage overlay
+[StationCheck] PASS 1L stores model, operator and final independently
+[StationCheck] PASS 1L closes review preview
+[StationCheck] PASS 1L terminal closed
+[StationCheck] PASS 2L centre ray
+[StationCheck] PASS 2L terminal opened
+[StationCheck] PASS 2L review requires successful diagnosis
+[StationCheck] PASS 2L reads only its session slot
+[StationCheck] PASS 2L real request completed without replay
+[StationCheck] PASS 2L live inference response
+[StationCheck] PASS synthetic validation case matches baseline live model
+[StationCheck] live 2L inner 0.580113 bearing-cnn-v1-6ea2735fd61c020e 1.189 ms
+[StationCheck] PASS 2L opens intact review without truth:
+[StationCheck] PASS 2L cannot submit before steps
+[StationCheck] PASS 2L recorded open_cover with truth hidden
+[StationCheck] PASS 2L recorded inspect_section with truth hidden
+[StationCheck] PASS 2L recorded expose_bearing with truth hidden
+[StationCheck] PASS 2L recorded inspect_inner with truth hidden
+[StationCheck] PASS 2L keeps diagnosis on reopening box
+[StationCheck] PASS 2L resumes recorded inspection steps
+[StationCheck] PASS 2L recorded inspect_outer with truth hidden
+[StationCheck] PASS 2L recorded inspect_rollers with truth hidden
+[StationCheck] PASS 2L recorded inspect_cage with truth hidden
+[StationCheck] PASS 2L recorded record_evidence with truth hidden
+[StationCheck] PASS 2L simulated surface observations precede truth reveal
+[StationCheck] PASS 2L outer analysis uses the current waveform
+[StationCheck] PASS part reference changes while sensor data stays the same
+[StationCheck] PASS 2L reveals truth after operator submission:
+[StationCheck] PASS 2L highlights the FBX outer ring
+[StationCheck] PASS 2L stores model, operator and final independently
+[StationCheck] PASS 2L closes review preview
+[StationCheck] PASS 2L terminal closed
+[StationCheck] PASS 2R centre ray
+[StationCheck] PASS 2R terminal opened
+[StationCheck] PASS 2R review requires successful diagnosis
+[StationCheck] PASS 2R reads only its session slot
+[StationCheck] PASS 2R real request completed without replay
+[StationCheck] PASS 2R live inference response
+[StationCheck] live 2R outer 0.998970 bearing-cnn-v1-6ea2735fd61c020e 0.932 ms
+[StationCheck] PASS 2R terminal closed
+[StationCheck] PASS 1R centre ray
+[StationCheck] PASS 1R terminal opened
+[StationCheck] PASS 1R review requires successful diagnosis
+[StationCheck] PASS 1R reads only its session slot
+[StationCheck] PASS 1R real request completed without replay
+[StationCheck] PASS 1R live inference response
+[StationCheck] live 1R outer 0.884203 bearing-cnn-v1-6ea2735fd61c020e 0.913 ms
+[StationCheck] PASS 1R terminal closed
+[StationCheck] PASS FBX evidence target outer_damage
+[StationCheck] PASS individual surface style outer_damage
+[StationCheck] PASS outer_damage is visible from the initial close-up (3829 pixels)
+[StationCheck] PASS focus isolates selected review part
+[StationCheck] PASS drag moves selected ring
+[StationCheck] PASS rotate changes selected ring pose
+[StationCheck] PASS scroll zooms the review image
+[StationCheck] PASS reset restores ring pose
+[StationCheck] PASS FBX evidence target inner_damage
+[StationCheck] PASS individual surface style inner_damage
+[StationCheck] PASS inner_damage is visible from the initial close-up (760 pixels)
+[StationCheck] PASS FBX evidence target roller_damage
+[StationCheck] PASS individual surface style roller_damage
+[StationCheck] PASS roller_damage is visible from the initial close-up (3541 pixels)
+[StationCheck] PASS FBX reference roller moves with the other rolling elements
+[StationCheck] PASS roller close-up opens on the first roller
+[StationCheck] PASS roller navigation isolates the next roller
+[StationCheck] PASS roller navigation returns to the first roller
+[StationCheck] PASS FBX evidence target normal
+[StationCheck] PASS balanced inspection session
+[StationCheck] PASS balanced terminal 1R
+[StationCheck] PASS balanced diagnosis 1R
+[StationCheck] PASS balanced 1R observation before submission surface_line
+[StationCheck] PASS balanced terminal 2L
+[StationCheck] PASS balanced diagnosis 2L
+[StationCheck] PASS assembled section is available before component inspection
+[StationCheck] PASS longitudinal cut includes the original ring mesh and half of the original housing
+[StationCheck] PASS assembled reference roller mesh is tilted by 14 degrees
+[StationCheck] PASS transverse cut recuts the original parts
+[StationCheck] PASS balanced 2L observation before submission scored_surface
+[StationCheck] PASS balanced terminal 2R
+[StationCheck] PASS balanced diagnosis 2R
+[StationCheck] PASS balanced 2R observation before submission local_pits
+[StationCheck] Game camera 148 renders / 1.14s = 129.9 FPS; graphics=NVIDIA GeForce RTX 5060 Laptop GPU; size=1707x886
+[StationCheck] PASS restore overview
+[StationCheck] PASS return resets case state
+[StationCheck] PASS new session after re-entering
+[StationCheck] PASS re-enter at spawn without duplicate rig
+[StationCheck] PASS Console errors=0

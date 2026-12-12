@@ -6,11 +6,19 @@
 
 1. 如果旧的场次服务还在运行，先关闭它的命令窗口，再双击 [run_scenarios.bat](../zhixing-mvp/run_scenarios.bat)。看到 `model_ready=True` 后保留新窗口。
 2. 在团结打开 [InspectionWorkshop.unity](../unity-client/Assets/_Project/Scenes/InspectionWorkshop.unity)，点击顶部 ▶。选择「服务端场次」和「四类均衡」，输入种子 `20261211` 后创建场次。走到轴箱旁按 **E**。
-3. 依次点「运行 CNN 诊断」「进入人工拆检」「打开外罩」「暴露并展开轴承」。点击右侧零件名称检查并选中零件，再点「聚焦选中件」放到近景。
-4. 在三维视图左键拖动零件，右键拖动旋转，滚轮缩放。聚焦滚动体时可用「上一颗」「下一颗」比较 FBX 中的两颗滚子。「返回全部分件」退出近景，「复位视图」恢复零件姿态和距离。点顶部「时频图」或「包络谱」切换图谱。
+3. 依次点「运行 CNN 诊断」「进入人工拆检」「打开外罩」。先在装配剖面观察零件相对位置，点「完成剖面观察」「展开轴承，逐件检查」。点击右侧零件名称，再点「聚焦选中件」放到近景。
+4. 在三维视图左键拖动零件，右键拖动旋转，滚轮缩放。聚焦滚动体时可用「上一颗」「下一颗」比较独立参考滚子与其余滚子。「返回全部分件」退出近景，「复位视图」恢复零件姿态和距离。点顶部「时频图」或「包络谱」切换图谱。
 5. 查看全部零件后，点「记录检查完成」，选一个人工判断再提交。随后可查看场次答案并保存复核后结论。
 
 [时频图](evidence/phase-d2-spectrogram.png) · [包络谱](evidence/phase-d2-envelope.png) · [复核结果](evidence/phase-d2-review.png)
+
+## 装配剖面
+
+打开外罩后默认显示沿车轴的纵切。切换到横切可看滚子沿圆周的排列，两种视图支持拖拽旋转和滚轮缩放。剖面由现用 FBX 的网格计算，剖切面加斜线，保留的半边外壳用半透明显示，各组件保持原装配位置。
+
+四类均衡种子 `20261211` 的 2L，参考滚子的网格在装配位置偏斜 14°，便于教学对照。点「显示轴线对照」后，黄虚线对应正常姿态，青实线对应当前姿态。观察完剖面后才可展开轴承。偏斜角是仿真设定值。
+
+[纵切实测](evidence/phase-d4-longitudinal.png) · [滚子轴线对照](evidence/phase-d4-axis.png) · [横切实测](evidence/phase-d4-transverse.png) · [团结日志](evidence/phase-d4-unity.txt) · [18 项接口测试](evidence/phase-d4-python.txt)
 
 ## 三类损伤对照
 
@@ -24,7 +32,7 @@
 
 ## 外观与图谱如何生成
 
-- 三维近景在现用 FBX 的副本上表现钢材加工纹、剥落凹痕、裂线、端面擦伤和约 9° 的单颗滚子偏斜。提交人工判断后可查看场次答案。 [Timken 轴承损伤图鉴](https://engineering.timken.com/wp-content/uploads/2023/08/Timken-Bearing-Damage-Analysis-Reference-Guide.pdf)
+- 三维近景在现用 FBX 的副本上表现钢材加工纹、剥落凹痕、裂线、端面擦伤和单颗滚子偏斜。提交人工判断后可查看场次答案。 [Timken 轴承损伤图鉴](https://engineering.timken.com/wp-content/uploads/2023/08/Timken-Bearing-Damage-Analysis-Reference-Guide.pdf)
 - 两张图按需从当前轴箱最新的 1,024 点诊断输入计算，包含短时傅里叶时频图和希尔伯特包络谱。四个零件共用这一处振动测点。切换零件时，包络谱更新 CWRU 驱动端试验轴承对应的特征频率及倍频。频率参考属于数据源的试验轴承，三维模型用于铁路轴承分件教学。 [CWRU 轴承参数](https://engineering.case.edu/bearingdatacenter/bearing-information) · [CWRU 数据说明](https://engineering.case.edu/bearingdatacenter/welcome)
 
 ## 审查记录

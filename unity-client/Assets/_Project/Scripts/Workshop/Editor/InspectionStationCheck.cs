@@ -216,6 +216,8 @@ public static class InspectionStationCheck
                     var observations = mapping.Item5 == 0 ? Array.Empty<ReviewObservation>() :
                         new[] { new ReviewObservation { step = mapping.Item3, surface = mapping.Item4 } };
                     preview.Apply(new ReviewSnapshot { state = "truth_revealed", evidence_key = mapping.Item1,
+                        steps_completed = new[] { "open_cover", "inspect_section", "expose_bearing" },
+                        section = new ReviewSection { roller_skew_degrees = mapping.Item5 == 3 ? 14 : 0 },
                         observations = observations }, -1);
                     Check(preview.EvidenceRenderer?.name == mapping.Item2, "FBX evidence target " + mapping.Item1);
                     if (mapping.Item5 > 0)
@@ -311,10 +313,15 @@ public static class InspectionStationCheck
             station.StartReview();
             var review = station.Review;
             while (review.IsBusy) yield return null;
-            foreach (var step in new[] { "open_cover", "expose_bearing" })
+            foreach (var step in new[] { "open_cover", "inspect_section", "expose_bearing" })
             {
                 review.PerformStep(step);
                 while (review.IsBusy) yield return null;
+                if (step == "open_cover" && entry.Box == "2L")
+                {
+                    var check = InspectSection(review, boxes[entry.Box]);
+                    while (check.MoveNext()) yield return check.Current;
+                }
             }
             review.SelectPart(entry.Part);
             while (review.IsBusy) yield return null;
@@ -332,6 +339,44 @@ public static class InspectionStationCheck
             }
             station.CloseReview();
             station.Resume();
+        }
+    }
+
+    static IEnumerator InspectSection(InspectionReview review, AxleBoxPart box)
+    {
+        Check(review.InSection && !review.Snapshot.Revealed && review.Snapshot.observations.Length == 0,
+            "assembled section is available before component inspection");
+        var rig = GameObject.Find("Disassembly preview");
+        var renderers = rig.GetComponentsInChildren<Renderer>();
+        var housing = renderers.Single(renderer => renderer.name == "Housing").GetComponent<MeshFilter>();
+        var outer = renderers.Single(renderer => renderer.name == "Outer").GetComponent<MeshFilter>();
+        Check(outer.sharedMesh.GetIndexCount(1) > 0 && housing.sharedMesh.GetIndexCount(1) > 0,
+            "longitudinal cut includes the original ring mesh and half of the original housing");
+        var sourceRoller = box.transform.Find("Bearing/Rollers/Roller_0");
+        var roller = renderers.Single(renderer => renderer.name == "Roller_0").transform;
+        Check(Mathf.Abs(Quaternion.Angle(sourceRoller.rotation, roller.rotation) - 14) < 0.1f,
+            "assembled reference roller mesh is tilted by 14 degrees");
+        float longitudinalHousingLength = housing.sharedMesh.bounds.size.magnitude;
+        if (!Application.isBatchMode)
+        {
+            yield return null;
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-d4-longitudinal.png"));
+            yield return null;
+            review.ToggleSectionAxis();
+            yield return null;
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-d4-axis.png"));
+            yield return null;
+        }
+        review.ShowSectionPlane(true);
+        Check(outer.sharedMesh.GetIndexCount(1) > 0 && housing.sharedMesh.GetIndexCount(1) > 0 &&
+            Mathf.Abs(longitudinalHousingLength - housing.sharedMesh.bounds.size.magnitude) > 0.0001f,
+            "transverse cut recuts the original parts");
+        if (!Application.isBatchMode)
+        {
+            review.ToggleSectionAxis();
+            yield return null;
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.dataPath, "../Library/phase-d4-transverse.png"));
+            yield return null;
         }
     }
 
@@ -381,7 +426,7 @@ public static class InspectionStationCheck
         review.SubmitFinding("normal");
         Check(!review.IsBusy && !review.Snapshot.Revealed, id + " cannot submit before steps");
 
-        foreach (var step in new[] { "open_cover", "expose_bearing", "inspect_inner", "inspect_outer",
+        foreach (var step in new[] { "open_cover", "inspect_section", "expose_bearing", "inspect_inner", "inspect_outer",
             "inspect_rollers", "inspect_cage", "record_evidence" })
         {
             review.PerformStep(step);
