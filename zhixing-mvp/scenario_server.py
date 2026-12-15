@@ -20,7 +20,7 @@ from scenario.signal_view import build_signal_view
 
 PORT = 8001
 MAX_BODY = 4096
-REVIEW_ROUTES = {f"/api/v1/review/{action}": action for action in ("start", "step", "reveal", "finalize", "signal")}
+REVIEW_ROUTES = {f"/api/v1/review/{action}": action for action in ("start", "step", "reveal", "finalize", "signal", "practice")}
 WORKFLOW_ROUTES = {f"/api/v1/{name}": name for name in ("visits", "decisions", "workorders")}
 POLICY_VERSION = POLICY.policy_version
 LOG = logging.getLogger("inspection")
@@ -160,12 +160,14 @@ class ScenarioHTTPServer(ThreadingHTTPServer):
             "case_library_version": self.sessions.registry.version,
             "policy_version": POLICY_VERSION,
         }
+        # The terminal gets the exact CNN window, without duplicating it in session logs or summaries.
+        samples = response.pop("window_samples", None)
         self.sessions.record_diagnosis(session_id, position, response)
         LOG.info("diagnosis %s", json.dumps({
             **response, "case_id": slot.case.case_id, "wave_sha256": slot.case.wave_sha256,
             "model_sha256": self.inference.model_sha256,
         }, ensure_ascii=False))
-        return response
+        return response if samples is None else {**response, "window_samples": samples}
 
 
 def load_inference(model_path=DEFAULT_WEIGHTS):

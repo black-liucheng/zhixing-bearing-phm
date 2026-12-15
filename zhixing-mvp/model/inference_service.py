@@ -100,6 +100,7 @@ class InferenceService:
             "inference_ms": round(elapsed, 3),
             "sampling_rate": case.sampling_rate,
             "input_length": len(x),
+            "window_samples": x[-WINDOW_SIZE:].tolist(),
             "model_version": self.model_version,
             "preprocess_version": PREPROCESS_VERSION,
             "provenance": {"dataset": case.dataset, "synthetic": case.synthetic},

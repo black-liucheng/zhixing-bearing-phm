@@ -30,7 +30,6 @@ namespace Zhixing.Workshop
 
         static readonly string[] ModeIds = { "balanced", "random", "fixed_demo" };
         static readonly string[] ModeNames = { "四类均衡", "随机抽样", "固定演示" };
-        bool scenarioMenu;
         int selectedMode;
         string seedText = "20261211";
 
@@ -44,7 +43,7 @@ namespace Zhixing.Workshop
         AxleBoxPart hover;
         CaseData pendingReplay;
         Font font;
-        GUIStyle panelText, menuHeading, menuNote;
+        GUIStyle panelText;
         float priorTimeScale;
         CursorLockMode priorLock;
         bool priorCursorVisible;
@@ -57,12 +56,15 @@ namespace Zhixing.Workshop
             Review = gameObject.AddComponent<InspectionReview>();
             Workflow = gameObject.AddComponent<InspectionWorkflow>();
             bogie.DiagnosisCompleted += OnReplay;
-            scenarioMenu = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-inspection-port") >= 0;
+            audioDesk = gameObject.AddComponent<DepotAudio>();
         }
 
         void Start()
         {
+            overview = Camera.main;
+            if (player==null) PrepareBay();
             if (InspectionAcceptance.TryStart(this)) return;
+            OrbitMenu();
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-inspection-replay") >= 0) Enter();
         }
 
@@ -97,51 +99,69 @@ namespace Zhixing.Workshop
 
         void EnterWorkshop()
         {
-            overview = Camera.main;
+            if (overview == null) overview = Camera.main;
             if (overview == null) return;
             priorLock = Cursor.lockState;
             priorCursorVisible = Cursor.visible;
             overview.gameObject.SetActive(false);
-            if (bay == null)
-            {
-                bay = new GameObject("Inspection bay");
-                bay.transform.SetParent(transform, false);
-                var boxes = bogieModel.GetComponentsInChildren<AxleBoxPart>();
-                var bounds = InspectionBay.Build(bay.transform, bogieModel, boxes);
-                firstHousing = System.Array.Find(boxes, box => box.position == "1L").bodyRenderer.bounds.center;
-                float side = Mathf.Sign(firstHousing.x - bounds.center.x);
-                float edge = side < 0 ? bounds.min.x : bounds.max.x;
-                spawn = new Vector3(edge + side * 1.65f, 0.04f, firstHousing.z);
-                var rig = new GameObject("Inspector");
-                rig.transform.SetParent(bay.transform, false);
-                player = rig.AddComponent<InspectionPlayer>();
-            }
-            bay.SetActive(true);
-            player.Spawn(spawn, firstHousing);
+            if (player==null) PrepareBay();
+            player.gameObject.SetActive(true);
+            player.Spawn(spawn, new Vector3(firstHousing.x,.8f,0));
             SetView(View.Walking);
+        }
+
+        void PrepareBay()
+        {
+            bay = new GameObject("Inspection bay");
+            bay.transform.SetParent(transform, false);
+            var boxes = locations = bogieModel.GetComponentsInChildren<AxleBoxPart>();
+            var bounds = InspectionBay.Build(bay.transform, bogieModel, boxes);
+            firstHousing = System.Array.Find(boxes, box => box.position == "1L").bodyRenderer.bounds.center;
+            float side = Mathf.Sign(firstHousing.x - bounds.center.x);
+            float edge = side < 0 ? bounds.min.x : bounds.max.x;
+            spawn = new Vector3(edge + side * 1.65f, 0.04f, firstHousing.z);
+            var rig = new GameObject("Inspector");
+            rig.transform.SetParent(bay.transform, false);
+            player = rig.AddComponent<InspectionPlayer>();
+            player.gameObject.SetActive(false);
         }
 
         void Update()
         {
-            if (CurrentView == View.Menu || InspectionAcceptance.Running) return;
+            audioDesk.Tick(CurrentView==View.Walking,0);
+            if (CurrentView==View.Menu) { if(!InspectionAcceptance.Running) OrbitMenu(); return; }
+            if (InspectionAcceptance.Running) return;
             if (CurrentView == View.Walking) frameTime = Mathf.Lerp(frameTime, Time.unscaledDeltaTime, 0.08f);
-            if (Input.GetKeyDown(KeyCode.Escape))
-            {
-                if (CurrentView == View.Walking) Pause();
-                else if (CurrentView == View.Review) CloseReview();
-                else if (CurrentView == View.Workflow) CloseWorkflow();
-                else Resume();
-                return;
-            }
-            if (CurrentView == View.Terminal && Input.GetKeyDown(KeyCode.E)) { Resume(); return; }
+            if (Input.GetKeyDown(KeyCode.Escape)) { HandleKey(KeyCode.Escape); return; }
+            if (CurrentView==View.Terminal && Input.GetKeyDown(KeyCode.E)) { HandleKey(KeyCode.E); return; }
             if (CurrentView != View.Walking) return;
-            if (Session != null && Input.GetKeyDown(KeyCode.Tab)) { OpenWorkflow(); return; }
+            if (Session!=null && Input.GetKeyDown(KeyCode.Tab)) { HandleKey(KeyCode.Tab); return; }
             // Locking the cursor can recenter the system pointer on the next frame.
             var look = Time.frameCount > lockFrame + 1
                 ? new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) : Vector2.zero;
+            var prior=player.transform.position;
             player.Walk(new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")), look, Time.deltaTime);
-            SetHover(player.Aim());
-            if (Input.GetKeyDown(KeyCode.E)) Interact();
+            audioDesk.Tick(true,Vector3.Distance(prior,player.transform.position));
+            hover=player.Aim();
+            if (Input.GetKeyDown(KeyCode.E)) HandleKey(KeyCode.E);
+        }
+
+        internal void HandleKey(KeyCode key)
+        {
+            if (key==KeyCode.Escape)
+            {
+                if (CurrentView==View.Walking) Pause();
+                else if (CurrentView==View.Review && Review.Lesson!=null) Review.StopLesson();
+                else if (CurrentView==View.Review) { if(!Review.CancelPracticeAction()) CloseReview(); }
+                else if (CurrentView==View.Workflow) CloseWorkflow();
+                else Resume();
+            }
+            else if (key==KeyCode.Tab && CurrentView==View.Walking) OpenWorkflow();
+            else if (key==KeyCode.E)
+            {
+                if (CurrentView==View.Terminal) Resume();
+                else Interact();
+            }
         }
 
         public void Interact()
@@ -269,7 +289,7 @@ namespace Zhixing.Workshop
             if (CurrentView == View.Menu) return;
             Resume();
             SetView(View.Menu);
-            bay.SetActive(false);
+            player.gameObject.SetActive(false);
             overview.gameObject.SetActive(true);
             Session = null;
             diagnosedBoxes.Clear();
@@ -278,17 +298,9 @@ namespace Zhixing.Workshop
             Cursor.visible = priorCursorVisible;
         }
 
-        void SetHover(AxleBoxPart part)
-        {
-            if (part == hover) return;
-            if (hover != null) hover.SetHover(false);
-            hover = part;
-            if (hover != null) hover.SetHover(true);
-        }
-
         void SetView(View view)
         {
-            SetHover(null);
+            hover=null;
             CurrentView = view;
             bool walking = view == View.Walking && !InspectionAcceptance.Running;
             if (walking) lockFrame = Time.frameCount;
@@ -311,139 +323,244 @@ namespace Zhixing.Workshop
                 Cursor.visible = priorCursorVisible;
             }
             if (font != null) Destroy(font);
+            Destroy(skin); Destroy(dark); Destroy(teal); Destroy(gold); Destroy(bright); Destroy(pressed);
+        }
+
+        DepotAudio audioDesk;
+        AxleBoxPart[] locations;
+        GUISkin skin;
+        GUIStyle title, minor, mainAction, badge, heading;
+        Texture2D dark, teal, gold, bright, pressed;
+        bool freeze;
+        float angle = -38;
+        static readonly Color Pine = new Color32(18,56,61,255);
+        static readonly Color Mist = new Color32(187,216,215,255);
+        static readonly Color Amber = new Color32(255,196,90,255);
+        static readonly Color Mint = new Color32(100,224,207,255);
+
+        internal void OrbitMenu(float step=0)
+        {
+            if (overview == null) return;
+            if (!freeze) angle += InspectionAcceptance.Running ? step : Time.unscaledDeltaTime*5;
+            var center = new Vector3(0, .61f, 0);
+            overview.transform.position = center + Quaternion.Euler(0, angle, 0) * new Vector3(0, 2.32f, -5.8f);
+            overview.transform.LookAt(center);
+            overview.transform.position -= overview.transform.right * 1.26f;
+        }
+
+        static Texture2D Swatch(Color c)
+        {
+            var t = new Texture2D(1,1,TextureFormat.RGBA32,false);
+            t.SetPixel(0,0,c); t.Apply(false,true);
+            return t;
+        }
+
+        void Theme()
+        {
+            font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 18);
+            skin = Instantiate(GUI.skin);
+            skin.font = font;
+            dark = Swatch(new Color32(10,37,42,255));
+            teal = Swatch(new Color32(32,84,88,255));
+            gold = Swatch(Amber);
+            bright = Swatch(new Color32(42,111,114,255));
+            pressed = Swatch(new Color32(39,122,120,255));
+            skin.button = new GUIStyle {
+                font=font,fontSize=14, alignment=TextAnchor.MiddleCenter, margin=new RectOffset(2,2,3,3),
+                padding=new RectOffset(4,4,2,2), stretchWidth=true,richText=false,
+                normal={background=teal,textColor=Color.white}, hover={background=bright,textColor=Color.white},
+                active={background=pressed,textColor=Color.white}, onNormal={background=pressed,textColor=Color.white},
+                onHover={background=bright,textColor=Mint},onActive={background=pressed,textColor=Mint}
+            };
+            skin.textField = new GUIStyle(skin.textField) {
+                font=font,fontSize=16,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(12,10,2,2),
+                normal={background=dark,textColor=Color.white}, focused={background=dark,textColor=Mint}
+            };
+            panelText = new GUIStyle(skin.label) {font=font,fontSize=15, fixedHeight=27,richText=false,
+                alignment=TextAnchor.MiddleLeft,normal={textColor=Color.white}};
+            title = new GUIStyle(panelText){fontSize=29,fixedHeight=0,fontStyle=FontStyle.Bold};
+            heading = new GUIStyle(title){fontSize=20};
+            minor = new GUIStyle(panelText){fontSize=13,fixedHeight=0,wordWrap=true,normal={textColor=Mist}};
+            badge = new GUIStyle(minor){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,normal={textColor=Mint}};
+            mainAction = new GUIStyle(skin.button){fontStyle=FontStyle.Bold,fontSize=16,
+                normal={background=gold,textColor=Pine},hover={background=gold,textColor=Color.black}};
+        }
+
+        static void Block(float x,float y,float w,float h,Color color)
+        {
+            var prior=GUI.color;
+            GUI.color=color;
+            GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);
+            GUI.color=prior;
         }
 
         void OnGUI()
         {
-            if (font == null) font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 18);
-            var oldFont = GUI.skin.font;
-            GUI.skin.font = font;
-            float scale = Mathf.Clamp(Mathf.Min(Screen.width / 850f, Screen.height / 540f), 0.4f, 1.65f);
-            var savedMatrix = GUI.matrix;
-            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-            float width = Screen.width / scale, height = Screen.height / scale;
-            if (CurrentView == View.Menu)
-            {
-                DrawMenu(height);
-            }
-            else if (CurrentView == View.Walking)
-            {
-                GUI.Box(new Rect(16, 16, 252, 32), Session == null ? "检修工位   /   离线回放" : "检修工位   /   服务端场次");
-                if (Session != null)
-                {
-                    GUI.Box(new Rect(16, 54, 252, 30), "本局种子   " + Session.seed);
-                    GUI.Box(new Rect(16, 90, 252, 30), "[Tab]  巡检进度与复盘");
-                }
-                GUI.Box(new Rect(16, height - 45, 360, 30), "WASD 移动     鼠标转向     Esc 暂停");
-                GUI.DrawTexture(new Rect(width / 2 - 2, height / 2 - 2, 4, 4), Texture2D.whiteTexture);
-                if (hover != null)
-                    GUI.Box(new Rect(width / 2 - 115, height / 2 + 15, 230, 34), hover.position + " 轴箱    [E] 打开终端");
-            }
+            if (skin==null) Theme();
+            var original=GUI.skin;
+            GUI.skin=skin;
+            float scale=Mathf.Min(Screen.width/1152f, Screen.height/648f);
+            var matrix=GUI.matrix;
+            GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+            float width=Screen.width/scale, height=Screen.height/scale;
+            var evt=Event.current;
+            bool click=evt.type==EventType.MouseUp && evt.button==0;
+            if (CurrentView==View.Menu) DrawMenu(width,height);
+            else if(CurrentView==View.Walking) DrawWalk(width,height);
             else
             {
-                bool wide = CurrentView == View.Review || CurrentView == View.Workflow;
-                float panelWidth = wide ? Mathf.Min(width - 24, 1008) : 410;
-                float panelHeight = wide ? Mathf.Min(height - 20, 520) :
-                    Session != null && CurrentView == View.Terminal ? 472 : 316;
-                var panel = new Rect((width - panelWidth) / 2, (height - panelHeight) / 2, panelWidth, panelHeight);
-                var tint = GUI.color;
-                GUI.color = new Color(0.07f, 0.12f, 0.14f, 1f);
-                GUI.DrawTexture(panel, Texture2D.whiteTexture);
-                GUI.color = new Color(0.96f, 0.68f, 0.18f);
-                GUI.DrawTexture(new Rect(panel.x, panel.y, panel.width, 4), Texture2D.whiteTexture);
-                GUI.color = tint;
-                if (panelText == null)
-                    panelText = new GUIStyle(GUI.skin.label) { font = font, fontSize = 16, fixedHeight = 29,
-                        alignment = TextAnchor.MiddleLeft, normal = { textColor = Color.white } };
-                GUILayout.BeginArea(new Rect(panel.x + 18, panel.y + 12, panel.width - 36, panel.height - 24));
-                if (CurrentView == View.Terminal) DrawTerminal();
-                else if (CurrentView == View.Review) Review.Draw(panelText, CloseReview, OpenWorkflow, panel.width - 36, panel.height - 24);
-                else if (CurrentView == View.Workflow) Workflow.Draw(panelText, panel.width - 36, CloseWorkflow);
-                else DrawPause();
-                GUILayout.EndArea();
+                Block(0,0,width,height,new Color(0,.045f,.065f,.69f));
+                bool workflow=CurrentView==View.Workflow, review=CurrentView==View.Review;
+                float w=review?1116:workflow?1080:CurrentView==View.Terminal && Session!=null?860:440;
+                float h=review?616:workflow?534:CurrentView==View.Terminal && Session!=null?456:394;
+                float x=(width-w)/2, y=(height-h)/2;
+                Block(x,y,w,h,Pine);
+                Block(x,y,76,4,Amber);
+                if (!review && !workflow && Session!=null && CurrentView==View.Terminal)
+                {
+                    GUI.BeginGroup(new Rect(x,y,w,h));
+                    LivePanel();
+                    GUI.EndGroup();
+                }
+                else
+                {
+                    GUILayout.BeginArea(new Rect(x+20,y+14,w-40,h-28));
+                    if(CurrentView==View.Terminal) DrawTerminal();
+                    else if(review) Review.Draw(panelText,CloseReview,OpenWorkflow,w-40,h-28);
+                    else if(workflow) Workflow.Draw(panelText,w-40,CloseWorkflow);
+                    else DrawPause();
+                    GUILayout.EndArea();
+                }
             }
-            GUI.matrix = savedMatrix;
-            GUI.skin.font = oldFont;
+            if(click && evt.type==EventType.Used && CurrentView!=View.Walking) audioDesk.Click();
+            if(audioDesk.Caption!=null && (CurrentView==View.Review && Review.InSection || CurrentView==View.Walking && audioDesk.Caption=="脚步"))
+                GUI.Label(new Rect(width-172,0,156,22),audioDesk.Caption,badge);
+            GUI.matrix=matrix;
+            GUI.skin=original;
         }
 
-        void DrawMenu(float height)
+        void DrawMenu(float w,float h)
         {
-            if (!Application.isEditor && GUI.Button(new Rect(18, 16, 112, 32), "退出程序"))
-                Application.Quit();
-            if (!scenarioMenu)
+            float x=36, y=(h-510)/2;
+            Block(0,0,374,h,new Color32(12,43,48,252));
+            Block(x,y,34,4,Amber);
+            GUI.Label(new Rect(x,y+14,310,26),"智行轨检     /     车辆检修库    02",minor);
+            GUI.Label(new Rect(x,y+49,320,54),"轴箱检修训练",title);
+            GUI.Label(new Rect(x,y+106,308,26),"振动诊断     /     人工拆检     /     工单复盘",minor);
+            Block(x,y+150,302,1,new Color32(46,87,90,255));
+            GUI.Label(new Rect(x,y+164,300,28),"场次分配",minor);
+            GUI.enabled=!IsCreatingScenario;
+            for(int i=0;i<3;i++)
             {
-                if (GUI.Button(new Rect(18, height - 110, 210, 38), "服务端场次")) scenarioMenu = true;
-                if (GUI.Button(new Rect(18, height - 62, 210, 44), "进入离线回放工位")) Enter();
-                return;
+                var r=new Rect(x+i*102,y+197,98,37);
+                if(GUI.Toggle(r,i==selectedMode,ModeNames[i],skin.button)) selectedMode=i;
+                if(i==selectedMode) Block(r.x,r.yMax-3,r.width,3,Amber);
             }
+            GUI.Label(new Rect(x,y+249,302,25),"场次种子   ·   使用相同种子可复练",minor);
+            seedText=GUI.TextField(new Rect(x,y+278,302,36),seedText,12);
+            if(GUI.Button(new Rect(x,y+335,302,46),IsCreatingScenario?"正在连接本机服务…":ScenarioError!=null?"重新创建场次":"进入检修工位   ›",mainAction))
+                StartScenario(ModeIds[selectedMode],seedText);
+            if(GUI.Button(new Rect(x,y+390,302,35),"仅回放已发布案例")) Enter();
+            GUI.enabled=true;
+            GUI.contentColor=ScenarioError==null?Color.white:new Color32(255,163,137,255);
+            GUI.Label(new Rect(x,y+432,310,67),ScenarioError??"靠近轴箱后按 E 查看信号。\n本机 CNN 需通过「启动检修」开启。",minor);
+            GUI.contentColor=Color.white;
+            if(!Application.isEditor && GUI.Button(new Rect(x,h-50,90,30),"退出程序")) Application.Quit();
+            if(GUI.Button(new Rect(w-176,h-61,150,34),freeze?"继续旋转预览":"暂停旋转预览")) freeze=!freeze;
+            if(GUI.Button(new Rect(w-276,h-61,90,34),audioDesk.Muted?"声音  关":"声音  开")) audioDesk.Muted=!audioDesk.Muted;
+        }
 
-            if (menuHeading == null)
+        void DrawWalk(float w,float h)
+        {
+            var eye=player.Eye;
+            foreach(var box in locations)
             {
-                menuHeading = new GUIStyle(GUI.skin.label) { font = font, fontSize = 22,
-                    alignment = TextAnchor.MiddleLeft, normal = { textColor = Color.white } };
-                menuNote = new GUIStyle(menuHeading) { fontSize = 14, wordWrap = true, richText = false,
-                    normal = { textColor = new Color32(183, 209, 216, 255) } };
+                var center=box.bodyRenderer.bounds.center;
+                if(center.x*eye.transform.position.x<0) continue;
+                var pos=eye.WorldToViewportPoint(center+Vector3.up*.39f);
+                if(pos.z<.2f || pos.x<.025f || pos.x>.975f || pos.y>.91f) continue;
+                float x=Mathf.Clamp(pos.x*w,25,w-25),y=(1-pos.y)*h;
+                Block(x-23,y-26,46,25,Pine);
+                Block(x-1,y-1,2,14,Amber);
+                GUI.Label(new Rect(x-23,y-26,46,25),box.position,badge);
             }
-            var menu = new Rect(18, height - 322, 374, 304);
-            var tint = GUI.color;
-            GUI.color = new Color(0.07f, 0.12f, 0.14f, 0.97f);
-            GUI.DrawTexture(menu, Texture2D.whiteTexture);
-            GUI.color = new Color32(244, 174, 46, 255);
-            GUI.DrawTexture(new Rect(menu.x, menu.y, menu.width, 4), Texture2D.whiteTexture);
-            GUI.color = tint;
-            GUILayout.BeginArea(new Rect(menu.x + 14, menu.y + 10, menu.width - 28, menu.height - 20));
-            GUILayout.Label("轴箱检修训练", menuHeading, GUILayout.Height(32));
-            GUILayout.Label("本机 CNN 诊断   /   人工拆检   /   工单复盘", menuNote, GUILayout.Height(25));
-            GUILayout.Space(4);
-            GUI.enabled = !IsCreatingScenario;
-            selectedMode = GUILayout.Toolbar(selectedMode, ModeNames, GUILayout.Height(32));
-            GUILayout.Label("场次种子   ·   保留相同种子可重复训练", menuNote, GUILayout.Height(27));
-            seedText = GUILayout.TextField(seedText, 12, GUILayout.Height(28));
-            if (GUILayout.Button(IsCreatingScenario ? "正在创建…" : "创建场次并进入工位", GUILayout.Height(33)))
-                StartScenario(ModeIds[selectedMode], seedText);
-            GUILayout.Label(ScenarioError ?? "进入工位后用 WASD 移动，靠近轴箱按 E。", menuNote, GUILayout.Height(44));
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("返回入口", GUILayout.Height(30)))
+            Block(22,20,298,40,Pine); Block(22,20,4,40,Amber);
+            GUI.Label(new Rect(37,27,275,26),Session==null?"02    /    仅回放     ·     无实时推理":
+                $"02    /    已诊断  {diagnosedBoxes.Count} / 4      [Tab] 巡检进度",panelText);
+            Block(22,h-52,331,32,Pine);
+            GUI.Label(new Rect(33,h-52,316,32),"WASD  移动       鼠标转向       Esc  暂停",minor);
+            Block(w/2-3,h/2-3,6,6,Pine); Block(w/2-2,h/2-2,4,4,Color.white);
+            var target=InspectionAcceptance.Running ? player.Aim() : hover;
+            if(target==null) return;
+            float distance=Vector3.Distance(eye.transform.position,target.bodyRenderer.bounds.center);
+            Block(w/2-119,h*.79f,238,37,Pine);
+            GUI.Label(new Rect(w/2-112,h*.79f,224,37),$"{target.position}    {distance:F1} m      [E]  打开终端",badge);
+        }
+        void LivePanel()
+        {
+            var slot=OpenSlot;
+            var result=LiveResult;
+            GUI.Label(new Rect(28,18,380,40),OpenBox.position+"    /    轴箱检查终端",heading);
+            GUI.Label(new Rect(551,22,297,30),"本机推理     ·     教学仿真",badge);
+            Block(28,68,804,1,new Color32(49,91,94,255));
+            GUI.Label(new Rect(28,81,520,28),$"CWRU  {(slot.synthetic?"加噪派生":"原始记录")}     /     {slot.sampling_rate} Hz",panelText);
+            GUI.Label(new Rect(535,81,300,28),"CNN    /    四类概率",panelText);
+            var plot=new Rect(28,125,475,151);
+            Block(plot.x,plot.y,plot.width,plot.height,new Color32(9,34,39,255));
+            var samples=result?.window_samples;
+            if(samples?.Length==1024 && result.sampling_rate>0)
             {
-                ScenarioError = null;
-                scenarioMenu = false;
+                if(Event.current.type==EventType.Repaint)
+                {
+                    float peak=0;
+                    foreach(var v in samples) peak=Mathf.Max(peak,Mathf.Abs(v));
+                    float amp=66/Mathf.Max(peak,1e-10f);
+                    for(int j=0;j<5;j++) Block(plot.x,plot.y+15+30*j,plot.width,1,new Color32(26,63,67,255));
+                    // Draw each column's extrema, preserving narrow impacts.
+                    for(int j=0;j<475;j++)
+                    {
+                        int start=j*samples.Length/475;
+                        float lo=samples[start],hi=lo;
+                        for(int k=start+1;k<=Mathf.Min(samples.Length-1,(j+1)*samples.Length/475);k++)
+                        {lo=Mathf.Min(lo,samples[k]);hi=Mathf.Max(hi,samples[k]);}
+                        Block(plot.x+j,plot.center.y-amp*hi,1,1+amp*(hi-lo),Mint);
+                    }
+                }
+                GUI.Label(new Rect(28,279,500,28),$"振动波形    ·    相对幅值     /     0 – {1000f*(samples.Length-1)/result.sampling_rate:F2} ms    ·    {samples.Length} 点",minor);
             }
-            GUI.enabled = true;
-            GUILayout.EndArea();
+            else GUI.Label(plot,result==null?"运行诊断后显示当前窗口":"服务未提供对应波形",badge);
+            var probs=result?.probs;
+            if(probs!=null)
+            {
+                Probability(0,"正常",probs.normal);Probability(1,"内圈",probs.inner);
+                Probability(2,"外圈",probs.outer);Probability(3,"滚动体",probs.ball);
+            }
+            else GUI.Label(new Rect(535,172,290,64),IsDiagnosing?"正在推理…":"暂无分类结果",minor);
+            GUI.Label(new Rect(28,313,804,42),DiagnosisError??VisitError??(result==null?
+                "先运行诊断，再进入拆检台核对零件与图谱。":
+                $"初诊    {LabelCN.Of(result.label_pred)}     /     {100*result.confidence:F2}%       ·       {result.inference_ms:F2} ms       ·       {result.model_version}"),panelText);
+            if(VisitError!=null && GUI.Button(new Rect(697,315,135,32),"重读轴箱数据")) ReadSlot();
+            GUI.enabled=!IsDiagnosing;
+            if(GUI.Button(new Rect(28,380,204,46),IsDiagnosing?"正在诊断…":result==null?"运行 CNN 诊断":"重新诊断",result==null?mainAction:skin.button)) RunLiveDiagnosis();
+            GUI.enabled=LiveResult!=null && !IsDiagnosing;
+            if(GUI.Button(new Rect(244,380,211,46),"进入人工拆检",result!=null?mainAction:skin.button)) StartReview();
+            GUI.enabled=true;
+            if(GUI.Button(new Rect(467,380,202,46),"处置与工单    /    复盘")) OpenWorkflow();
+            if(GUI.Button(new Rect(681,380,151,46),"返回   [E / Esc]")) Resume();
+        }
+
+        void Probability(int index,string name,float value)
+        {
+            float y=123+index*45;
+            GUI.Label(new Rect(535,y,120,24),name,minor);
+            GUI.Label(new Rect(757,y,78,24),value.ToString("P2",CultureInfo.InvariantCulture),minor);
+            Block(537,y+29,292,5,new Color32(39,81,85,255));
+            Block(537,y+29,292*Mathf.Clamp01(value),5,Mint);
         }
 
         void DrawTerminal()
         {
-            GUILayout.Label("轴箱检查终端     /     " + OpenBox.position, panelText);
-            GUILayout.Space(10);
-            if (Session != null)
-            {
-                var slot = OpenSlot;
-                GUILayout.Label("数据状态     已分配", panelText);
-                GUILayout.Label(slot.synthetic ? "样本来源     CWRU 加噪派生" : "样本来源     CWRU 原始记录", panelText);
-                GUILayout.Label("采样率         " + slot.sampling_rate + " Hz", panelText);
-                GUILayout.Label("诊断模式     实时 CNN", panelText);
-                if (LiveResult != null)
-                {
-                    var result = LiveResult;
-                    var confidence = result.confidence.ToString("P2", CultureInfo.InvariantCulture);
-                    GUILayout.Label("预测     " + LabelCN.Of(result.label_pred) + "      置信度 " + confidence, panelText);
-                    GUILayout.Label("推理耗时     " + result.inference_ms.ToString("F2") + " ms", panelText);
-                    GUILayout.Label(result.model_version, panelText);
-                }
-                if (!string.IsNullOrEmpty(DiagnosisError)) GUILayout.Label(DiagnosisError, panelText);
-                if (!string.IsNullOrEmpty(VisitError) && GUILayout.Button("重读轴箱数据   " + VisitError)) ReadSlot();
-                GUILayout.FlexibleSpace();
-                GUI.enabled = !IsDiagnosing;
-                if (GUILayout.Button(IsDiagnosing ? "正在运行 CNN…" : "运行 CNN 诊断", GUILayout.Height(34)))
-                    RunLiveDiagnosis();
-                GUI.enabled = LiveResult != null && !IsDiagnosing;
-                if (GUILayout.Button("进入人工拆检", GUILayout.Height(34))) StartReview();
-                GUI.enabled = true;
-                if (GUILayout.Button("处置与工单   /   本局复盘", GUILayout.Height(34))) OpenWorkflow();
-                if (GUILayout.Button("返回工位    [E / Esc]", GUILayout.Height(32))) Resume();
-                return;
-            }
+            GUILayout.Label("仅回放    /    "+OpenBox.position,heading,GUILayout.Height(44));
             var data = bogie.FindCaseByPosition(OpenBox.position);
             GUILayout.Label("数据状态     " + (data == null ? "未绑定" : "已载入"), panelText);
             if (data != null) GUILayout.Label("样本来源     " + data.SourceCN, panelText);
@@ -463,6 +580,9 @@ namespace Zhixing.Workshop
             GUILayout.Space(10);
             GUILayout.Label("鼠标灵敏度     " + player.Sensitivity.ToString("F1"), panelText);
             player.Sensitivity = GUILayout.HorizontalSlider(player.Sensitivity, 0.6f, 5f);
+            GUILayout.Label(audioDesk.Muted?"声音已关闭":"音量    "+audioDesk.Gain.ToString("P0"),panelText);
+            audioDesk.Gain=GUILayout.HorizontalSlider(audioDesk.Gain,0,1);
+            if(GUILayout.Button(audioDesk.Muted?"恢复声音":"静音",GUILayout.Height(30))) audioDesk.Muted=!audioDesk.Muted;
             var levels = QualitySettings.names;
             int quality = QualitySettings.GetQualityLevel();
             if (GUILayout.Button("画质     " + levels[quality] + "     ›", GUILayout.Height(30)))

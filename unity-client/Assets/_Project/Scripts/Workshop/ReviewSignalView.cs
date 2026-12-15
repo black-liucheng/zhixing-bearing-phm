@@ -12,18 +12,83 @@ namespace Zhixing.Workshop
 
         public ReviewSignal Data { get; }
         Texture2D heatmap, envelopeTrace;
+        int first, last = -1, capture, start;
+
+        internal void Zoom(int a,int b)
+        {
+            if(Mathf.Abs(a-b)<3 || a<first || b<first || a>last || b>last) return;
+            first=Mathf.Min(a,b);
+            last=Mathf.Max(a,b);
+        }
+
+        public void ResetRange()
+        {
+            first=0; last=-1;
+            Release();
+        }
+
+        void Release()
+        {
+            if(capture!=0 && GUIUtility.hotControl==capture) GUIUtility.hotControl=0;
+            capture=0;
+        }
 
         public ReviewSignalView(ReviewSignal data) => Data = data;
 
         public void Draw(Rect rect, bool envelope, GUIStyle label)
         {
-            if (Event.current.type != EventType.Repaint) return;
-            Fill(rect, Background);
-            var plot = new Rect(rect.x + 46, rect.y + 30, rect.width - 63, rect.height - 69);
-            if (envelope) DrawEnvelope(plot, label);
-            else DrawSpectrogram(plot, label);
-            Fill(new Rect(plot.x - 1, plot.y, 1, plot.height), Grid);
-            Fill(new Rect(plot.x - 1, plot.yMax, plot.width + 1, 1), Grid);
+            var plot=new Rect(rect.x+42,rect.y+34,rect.width-60,rect.height-91);
+            var evt=Event.current;
+            var axis=envelope?Data.envelope_hz:Data.time_ms;
+            if(last<0 || last>=axis.Length) last=axis.Length-1;
+            int id=GUIUtility.GetControlID(FocusType.Passive,plot);
+            bool over=plot.Contains(evt.mousePosition);
+            int sample=Mathf.RoundToInt(Mathf.Lerp(first,last,(evt.mousePosition.x-plot.x)/plot.width));
+            if(evt.type==EventType.MouseDown && over && evt.button==0)
+            {
+                start=sample; capture=GUIUtility.hotControl=id; evt.Use();
+            }
+            if(capture==id && GUIUtility.hotControl==id)
+            {
+                if(evt.type==EventType.MouseDrag) evt.Use();
+                if(evt.type==EventType.MouseUp)
+                {
+                    Zoom(start,sample);
+                    Release(); evt.Use();
+                }
+            }
+            if(evt.type!=EventType.Repaint) return;
+            Fill(rect,Background);
+            if(envelope) DrawEnvelope(plot,label); else DrawSpectrogram(plot,label);
+            Fill(new Rect(plot.x-1,plot.y,1,plot.height),Grid);
+            Fill(new Rect(plot.x-1,plot.yMax,plot.width+1,1),Grid);
+            string info="横拖选择范围放大   ·   移入读值";
+            if(over || capture==id)
+            {
+                float x=plot.x+plot.width*(sample-first)/(last-first);
+                if(capture==id)
+                {
+                    float anchor=plot.x+plot.width*(start-first)/(last-first);
+                    Fill(new Rect(Mathf.Min(x,anchor),plot.y,Mathf.Abs(x-anchor),plot.height),new Color(.4f,.9f,.93f,.24f));
+                }
+                Fill(new Rect(x,plot.y,1,plot.height),Color.white);
+                if(envelope)
+                    info=$"{axis[sample]:F2} Hz    /    相对幅值 {Data.envelope_amplitude[sample]:F4}";
+                else
+                {
+                    int row=Mathf.RoundToInt(Mathf.Clamp01((plot.yMax-evt.mousePosition.y)/plot.height)*(Data.frequency_hz.Length-1));
+                    float db=Data.min_db*(1-Data.stft_colors[row*axis.Length+sample]/255f);
+                    info=$"{axis[sample]:F2} ms     /     {Data.frequency_hz[row]:F1} Hz     /     约 {db:F1} dB";
+                }
+            }
+            GUI.Label(new Rect(rect.x+10,rect.yMax-24,rect.width-15,22),info,label);
+        }
+
+        void DrawSpan(Rect plot, Texture2D image,int count,bool bins)
+        {
+            float denominator=bins?count:count-1;
+            float offset=bins ? .5f : 0;
+            GUI.DrawTextureWithTexCoords(plot,image,new Rect((first+offset)/denominator,0,(last-first)/denominator,1));
         }
 
         void DrawSpectrogram(Rect plot, GUIStyle label)
@@ -43,8 +108,8 @@ namespace Zhixing.Workshop
                 heatmap.SetPixels32(pixels);
                 heatmap.Apply(false, true);
             }
-            GUI.DrawTexture(plot, heatmap);
-            FrameLabels(plot, label, Data.time_ms[0], Data.time_ms[Data.time_ms.Length - 1],
+            DrawSpan(plot,heatmap,Data.time_ms.Length,true);
+            FrameLabels(plot, label, Data.time_ms[first], Data.time_ms[last],
                 Data.frequency_hz[Data.frequency_hz.Length - 1] / 1000, "时间 ms", "频率 kHz");
             GUI.Label(new Rect(plot.x + 64, plot.y - 25, plot.width - 64, 20),
                 "STFT 频谱强度   " + Data.min_db + " 至 0 dB", label);
@@ -57,16 +122,16 @@ namespace Zhixing.Workshop
                 Fill(new Rect(plot.x, plot.y + plot.height * i / 4, plot.width, 1), Grid);
 
             if (envelopeTrace == null) BuildTrace(high);
-            GUI.DrawTexture(plot, envelopeTrace);
+            DrawSpan(plot,envelopeTrace,Data.envelope_hz.Length,false);
             for (int order = 1; order <= 3; order++)
             {
                 float marker = Data.reference_hz * order;
-                if (marker > high) break;
-                float x = plot.x + marker / high * plot.width;
+                if(marker<Data.envelope_hz[first] || marker>Data.envelope_hz[last]) continue;
+                float x=plot.x+Mathf.InverseLerp(Data.envelope_hz[first],Data.envelope_hz[last],marker)*plot.width;
                 for (float y = plot.y + 4; y < plot.yMax - 3; y += 9)
                     Fill(new Rect(x, y, order == 1 ? 2 : 1, 4), Reference);
             }
-            FrameLabels(plot, label, 0, high, 1, "频率 Hz", "相对幅值");
+            FrameLabels(plot, label, Data.envelope_hz[first], Data.envelope_hz[last], 1, "频率 Hz", "相对幅值");
             GUI.Label(new Rect(plot.x + 64, plot.y - 25, plot.width - 64, 20),
                 $"{Data.reference_code} 参考 {Data.reference_hz:F1} Hz    虚线标出倍频", label);
         }
@@ -87,7 +152,7 @@ namespace Zhixing.Workshop
                     (maxY * t).ToString("0.#"), label);
             }
             GUI.Label(new Rect(plot.x - 36, plot.y - 25, 94, 20), yUnit, label);
-            GUI.Label(new Rect(plot.center.x - 28, plot.yMax + 19, 105, 21), xUnit, label);
+            GUI.Label(new Rect(plot.xMax - 62, plot.yMax + 32, 105, 21), xUnit, label);
         }
 
         void BuildTrace(float high)
@@ -127,6 +192,7 @@ namespace Zhixing.Workshop
 
         public void Dispose()
         {
+            Release();
             if (heatmap != null) UnityEngine.Object.Destroy(heatmap);
             if (envelopeTrace != null) UnityEngine.Object.Destroy(envelopeTrace);
         }

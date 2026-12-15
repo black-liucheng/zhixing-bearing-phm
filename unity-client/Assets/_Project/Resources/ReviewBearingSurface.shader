@@ -174,7 +174,8 @@
 
                 float cut = lerp(axial, radius, smoothstep(0.53, 0.90, abs(axialFacing)));
                 float lathe = grain(float2(cut * 134, angle * 1.8));
-                float polish = 0.94 + 0.09 * lathe;
+                float micro = grain(float2(cut * 391, 5.2 * angle));
+                float polish = 0.86 + 0.15 * lathe + 0.066 * micro;
                 float3 eye = normalize(_WorldSpaceCameraPos - input.worldPosition);
                 float3 key = normalize(eye + float3(0.12, 1.05, -0.72));
                 float3 fill = normalize(eye + float3(-0.06, -0.55, 0.70));
@@ -188,8 +189,24 @@
                 float3 baseColor = lerp(steel, float3(0.42, 0.37, 0.31), wear.heat * 0.58);
                 baseColor = lerp(baseColor, worn, saturate(wear.depth));
                 baseColor = lerp(baseColor, float3(0.82, 0.77, 0.69), wear.rim * (0.56 + 0.23 * _Confirmed));
-                float gloss = (0.38 * reflection + 0.06 * saturate(dot(normal, fill))) * (1 - wear.matte * 0.87);
-                return float4(baseColor * (0.20 + diffuse * 0.65 + 0.15 * saturate(dot(normal, fill))) + gloss, 1);
+                // Broad workshop softboxes reflected across the turned steel.
+                float3 ray = reflect(-eye, normal);
+                float band = abs(ray.y - 0.28 * ray.z);
+                float softbox = 1 - smoothstep(.06, .22, abs(band-.54));
+                float bounce = 1 - smoothstep(.025,.12,abs(ray.z+.42));
+                float gloss = (0.37 * reflection + 0.31 * softbox + 0.14 * bounce) * (1 - wear.matte * 0.9);
+                float shade = (0.17 + diffuse * 0.68 + 0.13 * saturate(dot(normal, fill))) * (1-.18*bore);
+                // Subtle grinding marks and edge catches never replace the existing fault mask.
+                float3 env = reflect(-eye,normal);
+                float edge = pow(1-saturate(dot(normal,eye)),3);
+                float narrow = 1-smoothstep(.008,.051,abs(env.y+.33*env.x-.28));
+                float ground = 1-smoothstep(.015,.18,abs(env.z-.15));
+                float endZone = smoothstep(.88,.985,abs(axial));
+                float clean = (1-saturate(1.5*wear.depth))*(1-.8*wear.matte);
+                float3 light = gloss * float3(.83,.94,1) * polish;
+                light += clean*(.13*narrow+.034*ground+.082*edge)*float3(.9,.96,1);
+                float3 body = baseColor * shade * lerp(.96,1.08,endZone);
+                return float4(body + light, 1);
             }
             ENDCG
         }

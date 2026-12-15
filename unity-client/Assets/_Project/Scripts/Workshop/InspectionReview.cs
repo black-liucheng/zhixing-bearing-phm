@@ -7,7 +7,7 @@ using Zhixing.Model;
 
 namespace Zhixing.Workshop
 {
-    public class InspectionReview : MonoBehaviour
+    public partial class InspectionReview : MonoBehaviour
     {
         static readonly string[] Steps = { "inspect_outer", "inspect_inner", "inspect_rollers", "inspect_cage" };
         static readonly string[] PartIds = { "outer", "inner", "rollers", "cage" };
@@ -31,9 +31,34 @@ namespace Zhixing.Workshop
         ScenarioSession session;
         ScenarioSlot slot;
         BearingReviewView preview;
+        AxleBoxPart sourceBox;
+        internal MotionLesson Lesson { get; private set; }
+        internal static readonly bool MotionEnabled = Environment.GetEnvironmentVariable("ZHIXING_STATIC_SECTION") != "1" &&
+            Array.IndexOf(Environment.GetCommandLineArgs(),"-static-section")<0;
+
+        internal void StartLesson()
+        {
+            if (!MotionEnabled || (!InSection && Snapshot?.practice?.phase!="done") || Lesson!=null || IsBusy) return;
+            EndDrag();
+            try { Lesson=new MotionLesson(sourceBox); }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[Motion] "+ex);
+                Error="运转示意暂不可用，可继续静态剖面检查。";
+            }
+        }
+        internal void StopLesson()
+        {
+            Lesson?.Dispose();
+            Lesson=null;
+        }
+        void Update()
+        {
+            if (Lesson!=null && !Lesson.Manual) Lesson.Tick(Time.unscaledDeltaTime);
+        }
         int generation, selected = -1, finding = -1, final = -1, tool;
         int dragged = -1, dragButton = -1, dragControl;
-        bool showSectionAxis;
+        bool showSectionAxis, lens;
         GUIStyle note, heading, small, progress, card, selectedCard;
 
         public ReviewSnapshot Snapshot { get; private set; }
@@ -50,6 +75,7 @@ namespace Zhixing.Workshop
             Close();
             session = currentSession;
             slot = currentSlot;
+            sourceBox = box;
             try { preview = new BearingReviewView(box); }
             catch (InvalidOperationException exception) { Error = exception.Message; return; }
             preview.Apply(null, -1);
@@ -58,6 +84,9 @@ namespace Zhixing.Workshop
 
         public void Close()
         {
+            ClearPractice();
+            StopLesson();
+            sourceBox = null;
             ++generation;
             EndDrag();
             foreach (var chart in charts.Values) chart.Dispose();
@@ -73,7 +102,7 @@ namespace Zhixing.Workshop
             IsBusy = false;
             selected = finding = final = -1;
             tool = 0;
-            showSectionAxis = false;
+            showSectionAxis = lens = false;
         }
 
         void OnDestroy() => Close();
@@ -81,6 +110,7 @@ namespace Zhixing.Workshop
         public void SelectPart(int index)
         {
             if (!Exposed || index < 0 || index >= Parts.Length || IsBusy) return;
+            if (index!=selected) Compare(false);
             selected = index;
             if (preview.IsFocused) preview.Focus(index);
             preview.Apply(Snapshot, selected);
@@ -95,7 +125,11 @@ namespace Zhixing.Workshop
 
         public void ShowTool(int index)
         {
-            if (index != tool) EndDrag();
+            if (index != tool)
+            {
+                EndDrag();
+                if(charts.TryGetValue(selected,out var current)) current.ResetRange();
+            }
             tool = index;
             if (tool != 0) EnsureSignal();
         }
@@ -108,14 +142,14 @@ namespace Zhixing.Workshop
 
         public void PerformStep(string step)
         {
-            if (Snapshot == null || Snapshot.Revealed || IsBusy || Snapshot.HasStep(step)) return;
+            if (InPractice || Lesson!=null || Snapshot == null || Snapshot.Revealed || IsBusy || Snapshot.HasStep(step)) return;
             Send((ready, failed) => ScenarioClient.RecordReviewStep(session, slot, Snapshot, step, ready, failed),
                 Array.IndexOf(Steps, step));
         }
 
         public void SubmitFinding(string value)
         {
-            if (Snapshot?.state != "evidence_recorded" || IsBusy || Array.IndexOf(Findings, value) < 0) return;
+            if (InPractice || Snapshot?.state != "evidence_recorded" || IsBusy || Array.IndexOf(Findings, value) < 0) return;
             Send((ready, failed) => ScenarioClient.RevealReview(session, slot, Snapshot, value, ready, failed));
         }
 
@@ -142,10 +176,17 @@ namespace Zhixing.Workshop
             IsBusy = false;
             Error = error;
             if (result == null) yield break;
+            bool opened=Snapshot?.state=="not_started" && result.state=="cover_opened";
             Snapshot = result;
+            if(opened) GetComponent<DepotAudio>()?.Click(true);
             if (part >= 0) selected = part;
-            try { preview.Apply(Snapshot, selected); }
+            try
+            {
+                if(preview.Healthy) preview.Compare(false,Snapshot,selected);
+                else preview.Apply(Snapshot,selected);
+            }
             catch (InvalidOperationException exception) { Error = exception.Message; }
+            if(InPractice) SyncBoard();
             if (tool != 0) EnsureSignal();
         }
 
@@ -171,9 +212,16 @@ namespace Zhixing.Workshop
         public void Draw(GUIStyle line, Action close, Action openWorkflow, float width, float height)
         {
             PrepareStyles(line);
+            if (Lesson!=null)
+            {
+                if (Lesson.Draw(width,height)) StopLesson();
+                return;
+            }
+            if (InPractice) { DrawPractice(close); return; }
             GUILayout.BeginHorizontal();
             GUILayout.Label("轴箱拆检台   /   " + slot?.position, heading);
             GUILayout.FlexibleSpace();
+            if(slot!=null) GUILayout.Label($"CWRU  {(slot.synthetic?"加噪派生":"原始记录")}    /    {slot.sampling_rate} Hz    ·    外观为教学仿真",small,GUILayout.Height(32));
             if (Snapshot != null)
                 GUILayout.Label(InSection ? "装配剖面" : Snapshot.Revealed ? "已揭示" : $"已查零件 {InspectedCount()} / {Parts.Length}",
                     progress, GUILayout.Width(128), GUILayout.Height(32));
@@ -197,12 +245,25 @@ namespace Zhixing.Workshop
             {
                 var diagnosis = Snapshot.diagnosis;
                 GUILayout.Label("AI 初诊   " + NameOf(diagnosis.label_pred) + "   " + diagnosis.confidence.ToString("P2"), line);
-                if (InSection) DrawSectionKey();
+                if (InSection)
+                {
+                    DrawSectionKey();
+                    if(MotionEnabled && !IsBusy && GUILayout.Button("运转演示    /    独立教学",selectedCard,GUILayout.Height(35)))
+                        StartLesson();
+                    GUILayout.Label("拖动查看装配关系，切换轴线可比较滚子姿态。",note);
+                }
                 if (Exposed) DrawPartSelector(right);
-                if (Snapshot.Revealed) DrawRevealed(line, openWorkflow);
+                if (tool!=0 && Exposed && selected>=0) SignalPanel(right);
+                else if (preview.Healthy) GUILayout.Label("点击「返回被检件」继续检查。", note);
+                else if (Snapshot.Revealed) DrawRevealed(line, openWorkflow);
                 else DrawSteps(line);
             }
-            if (!string.IsNullOrEmpty(Error)) GUILayout.Label(Error, note);
+            if (!string.IsNullOrEmpty(Error))
+            {
+                GUILayout.Label(Error, note);
+                if(Snapshot==null && !IsBusy && preview!=null && GUILayout.Button("重试加载",GUILayout.Height(30)))
+                    Send((ready, failed) => ScenarioClient.OpenReview(session, slot, ready, failed));
+            }
             if (IsBusy) GUILayout.Label("正在保存复核进度…", note);
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
@@ -225,58 +286,98 @@ namespace Zhixing.Workshop
 
         void DrawBench(float width, float height)
         {
-            var next = GUILayout.Toolbar(tool, Tools, GUILayout.Height(30));
-            if (next != tool) ShowTool(next);
-            bool rollerDetail = tool == 0 && preview?.IsRollerFocused == true;
-            var viewport = GUILayoutUtility.GetRect(width, height - (rollerDetail ? 30 : 0));
-            Fill(viewport, new Color32(13, 24, 31, 255));
-            if (tool == 0)
+            bool enabled=GUI.enabled;
+            GUI.enabled=enabled && Exposed && selected>=0;
+            var next=GUILayout.Toolbar(tool,Tools,GUILayout.Height(30));
+            if(next!=tool) ShowTool(next);
+            GUI.enabled=enabled;
+            bool rollerDetail=preview?.IsRollerFocused==true;
+            var viewport=GUILayoutUtility.GetRect(width,height-(rollerDetail?34:0));
+            Fill(viewport,new Color32(16,29,36,255));
+            if(preview?.Image!=null)
             {
-                if (preview?.Image != null)
-                {
-                    Rect image = Fit(viewport, (float)preview.Image.width / preview.Image.height);
-                    GUI.DrawTexture(image, preview.Image);
-                    HandleViewport(image);
-                }
+                Rect image=Fit(viewport,(float)preview.Image.width/preview.Image.height);
+                GUI.DrawTexture(image,preview.Image);
+                HandleViewport(image);
+                if(Exposed) Lens(image);
+            }
+            GUILayout.BeginHorizontal();
+            GUI.enabled=enabled && Exposed && selected>=0;
+            if(GUILayout.Button(preview?.IsFocused==true?"返回全部分件":"聚焦选中件",GUILayout.Height(28))) ToggleFocus();
+            ComparisonControls();
+            GUI.enabled=enabled && preview!=null;
+            if(GUILayout.Button("复位视图",GUILayout.Height(28))) preview.ResetView();
+            GUI.enabled=enabled;
+            GUILayout.EndHorizontal();
+            if(rollerDetail)
+            {
                 GUILayout.BeginHorizontal();
-                bool enabled = GUI.enabled;
-                GUI.enabled = enabled && Exposed && selected >= 0;
-                if (GUILayout.Button(preview?.IsFocused == true ? "返回全部分件" : "聚焦选中件", GUILayout.Height(28)))
-                    ToggleFocus();
-                GUI.enabled = enabled && preview != null;
-                if (GUILayout.Button("复位视图", GUILayout.Height(28))) preview.ResetView();
-                GUI.enabled = enabled;
+                if(GUILayout.Button("上一颗",GUILayout.Height(25))) preview.ChangeRoller(-1);
+                GUILayout.Label($"滚子 {preview.RollerIndex+1} / {preview.RollerCount}",small,GUILayout.Width(92));
+                if(GUILayout.Button("下一颗",GUILayout.Height(25))) preview.ChangeRoller(1);
                 GUILayout.EndHorizontal();
-                if (rollerDetail)
-                {
-                    GUILayout.BeginHorizontal();
-                    if (GUILayout.Button("上一颗", GUILayout.Height(25))) preview.ChangeRoller(-1);
-                    GUILayout.Label($"滚子 {preview.RollerIndex + 1} / {preview.RollerCount}", small,
-                        GUILayout.Width(92));
-                    if (GUILayout.Button("下一颗", GUILayout.Height(25))) preview.ChangeRoller(1);
-                    GUILayout.EndHorizontal();
-                }
-                if (Exposed) GUILayout.Label("左拖移动  ·  右拖旋转  ·  滚轮缩放", note);
             }
-            else
+            if(Exposed) GUILayout.Label("左拖移动   /   右拖旋转   /   滚轮缩放",note);
+            else GUILayout.Label("先打开外罩观察剖面，再选择分件和图谱。",note);
+        }
+
+        internal void Compare(bool healthy)
+        {
+            if(preview==null || (!InSection && !Exposed)) return;
+            preview.Compare(healthy,Snapshot,selected);
+        }
+
+        void ComparisonControls()
+        {
+            if(GUILayout.Button(preview?.Healthy==true?"返回被检件":"对照正常件",GUILayout.Height(28)))
+                Compare(!preview.Healthy);
+            if(GUILayout.Button(lens?"关闭局部镜":"局部镜 2×",GUILayout.Height(28))) lens=!lens;
+        }
+
+        void Lens(Rect image)
+        {
+            if(Event.current.type!=EventType.Repaint) return;
+            if(preview.Healthy)
             {
-                if (charts.TryGetValue(selected, out var current))
-                {
-                    current.Draw(viewport, tool == 2, small);
-                    float resolution = tool == 2 ? current.Data.resolution_hz :
-                        current.Data.frequency_hz[1] - current.Data.frequency_hz[0];
-                    GUILayout.Label($"{Parts[selected]}视图   {current.Data.rpm} rpm   频率间距 {resolution:F2} Hz", note);
-                    GUILayout.Label(current.Data.synthetic ? "同一轴箱波形 · CWRU 加噪派生" : "同一轴箱波形 · CWRU 原始记录", note);
-                }
-                else if (chartErrors.TryGetValue(selected, out var error))
-                {
-                    GUI.Label(new Rect(viewport.x + 14, viewport.y + 18, width - 28, 48), error, note);
-                    if (GUILayout.Button("重试图谱")) { chartErrors.Remove(selected); EnsureSignal(); }
-                }
-                else
-                    GUI.Label(new Rect(viewport.x + 14, viewport.y + 18, width - 28, 48),
-                        loadingCharts.Contains(selected) ? "正在计算图谱…" : "选择并查看一个分件后，可读取本轴箱图谱。", note);
+                var box=new Rect(image.x+6,image.y+6,124,26);
+                Fill(box,new Color32(21,80,83,255));
+                GUI.Label(new Rect(box.x+8,box.y+2,115,23),"正常参考 · 同角度",small);
             }
+            var mouse=Event.current.mousePosition;
+            if(!lens || !image.Contains(mouse)) return;
+            const float size=145;
+            float u=Mathf.Min(.5f,size/(2*image.width)),v=Mathf.Min(.5f,size/(2*image.height));
+            float x=Mathf.Clamp((mouse.x-image.x)/image.width-u*.5f,0,1-u);
+            float y=Mathf.Clamp(1-(mouse.y-image.y)/image.height-v*.5f,0,1-v);
+            var dest=new Rect(mouse.x<image.center.x?image.xMax-size-5:image.x+5,image.yMax-size-5,size,size);
+            Fill(new Rect(dest.x-2,dest.y-2,size+4,size+4),Accent);
+            GUI.DrawTextureWithTexCoords(dest,preview.Image,new Rect(x,y,u,v));
+        }
+
+        internal void ZoomSignal()
+        {
+            if(tool==2 && charts.TryGetValue(selected,out var chart)) chart.Zoom(0,22);
+        }
+
+        void SignalPanel(float width)
+        {
+            if(charts.TryGetValue(selected,out var current))
+            {
+                var chart=GUILayoutUtility.GetRect(width,222);
+                current.Draw(chart,tool==2,small);
+                float spacing=tool==2?current.Data.resolution_hz:current.Data.frequency_hz[1]-current.Data.frequency_hz[0];
+                GUILayout.Label($"当前轴箱  /  {current.Data.rpm} rpm   ·   频率间距 {spacing:F2} Hz",small);
+                GUILayout.BeginHorizontal();
+                if(GUILayout.Button("复位图谱",GUILayout.Height(30))) current.ResetRange();
+                if(GUILayout.Button("返回检查",GUILayout.Height(30))) ShowTool(0);
+                GUILayout.EndHorizontal();
+            }
+            else if(chartErrors.TryGetValue(selected,out var error))
+            {
+                GUILayout.Label(error,note);
+                if(GUILayout.Button("重试图谱",GUILayout.Height(30))) {chartErrors.Remove(selected); EnsureSignal();}
+            }
+            else GUILayout.Label("正在读取当前轴箱的图谱…",note);
         }
 
         void DrawSectionBench(float width, float height)
@@ -292,10 +393,12 @@ namespace Zhixing.Workshop
                 GUI.DrawTexture(image, preview.Image);
                 if (showSectionAxis && Event.current.type == EventType.Repaint) DrawSectionAxis(image);
                 HandleViewport(image);
+                Lens(image);
             }
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(showSectionAxis ? "隐藏轴线对照" : "显示轴线对照", GUILayout.Height(28)))
                 ToggleSectionAxis();
+            ComparisonControls();
             if (GUILayout.Button("复位视图", GUILayout.Height(28))) preview.ResetView();
             GUILayout.EndHorizontal();
             GUILayout.Label("拖拽旋转  ·  滚轮缩放", note);
@@ -368,7 +471,8 @@ namespace Zhixing.Workshop
             GUILayout.Label(PartChecks[selected], note);
             var cues = Snapshot.observations;
             var obs = cues == null ? null : Array.Find(cues, found => found?.step == Steps[selected]);
-            if (obs != null)
+            if (preview.Healthy) GUILayout.Label("当前显示正常参考件，图谱仍来自被检轴箱。", note);
+            else if (obs != null)
             {
                 string cue;
                 switch (obs.surface)
@@ -386,10 +490,12 @@ namespace Zhixing.Workshop
         void DrawSteps(GUIStyle line)
         {
             bool enabled = GUI.enabled;
-            GUI.enabled = enabled && !IsBusy;
+            GUI.enabled = enabled && !IsBusy && !preview.Healthy;
             switch (Snapshot.state)
             {
                 case "not_started":
+                    if(Snapshot.practice?.protocol!="tools-v1" && GUILayout.Button("工具与复装练习    /    可选",selectedCard,GUILayout.Height(39)))
+                        Practice("start");
                     if (GUILayout.Button("打开外罩", GUILayout.Height(35))) PerformStep("open_cover");
                     break;
                 case "cover_opened":
@@ -404,6 +510,11 @@ namespace Zhixing.Workshop
                     if (GUILayout.Button("记录检查完成", GUILayout.Height(35))) PerformStep("record_evidence");
                     break;
                 case "evidence_recorded":
+                    if(Snapshot.practice?.phase=="done")
+                    {
+                        GUILayout.Label("已复装  ·  6 件归位",note);
+                        if(MotionEnabled && GUILayout.Button("复装后运转演示",GUILayout.Height(30))) StartLesson();
+                    }
                     GUILayout.Label("选择你的人工判断", line);
                     finding = GUILayout.SelectionGrid(finding, FindingNames, 3, GUILayout.Height(62));
                     GUI.enabled = enabled && !IsBusy && finding >= 0;
@@ -459,6 +570,7 @@ namespace Zhixing.Workshop
                 preview.AdjustZoom(evt.delta.y);
                 evt.Use();
             }
+            if (preview.Healthy && !InSection && !preview.IsFocused) return;
             if (evt.type != EventType.MouseDown || (evt.button != 0 && evt.button != 1) || IsBusy) return;
             if (InSection)
             {
@@ -472,7 +584,7 @@ namespace Zhixing.Workshop
             int hit = preview.Pick(new Vector2(local.x / image.width, local.y / image.height));
             int part = evt.button == 1 && selected >= 0 ? selected : hit;
             if (part < 0) return;
-            SelectPart(part);
+            if (part!=selected) SelectPart(part);
             GUIUtility.hotControl = dragControl = control;
             dragged = part;
             dragButton = evt.button;

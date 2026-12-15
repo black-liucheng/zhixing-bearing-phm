@@ -28,6 +28,7 @@ class Review:
     steps_completed: list[str] = field(default_factory=list)
     operator_finding: str | None = None
     final_finding: str | None = None
+    practice: object = field(default=None, repr=False)
 
     def change(self, state, event):
         self.state = state
@@ -98,6 +99,8 @@ class Review:
             "steps_completed": list(self.steps_completed),
             "diagnosis": dict(self.diagnosis),
         }
+        if self.practice is not None:
+            result["practice"] = self.practice.public()
         if "open_cover" in self.steps_completed:
             result["section"] = {"roller_skew_degrees": 14 if cue == "scored_surface" else 0}
         if self.state == "truth_revealed":

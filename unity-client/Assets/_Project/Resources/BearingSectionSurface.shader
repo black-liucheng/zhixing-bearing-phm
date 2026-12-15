@@ -54,6 +54,9 @@ Shader "Zhixing/Bearing Section"
                 float smoothWidth = max(0.001, fwidth(stripe) * 0.7);
                 float ink = 1 - smoothstep(0.065, 0.065 + smoothWidth, stripeDistance);
                 float3 color = lerp(_Tint.rgb * light, _Tint.rgb * (1.07 - ink * 0.28), _Cap);
+                float3 ray = reflect(-eye, normal);
+                float satin = 1 - smoothstep(.035,.21,abs(ray.y-.24*ray.z-.51));
+                color += float3(.11,.14,.16)*satin*(1-_Cap);
                 float alpha = _Opacity < 1 ? _Opacity + _Cap * ink * 0.14 : 1;
                 return float4(color, alpha);
             }

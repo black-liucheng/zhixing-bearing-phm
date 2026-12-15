@@ -26,6 +26,8 @@ namespace Zhixing.Workshop
             renderer.sharedMaterial = material;
         }
 
+        public void ClearDamage() => material.SetFloat("_Mode", 0);
+
         public bool ApplyDamage(string cue)
         {
             if (material.GetFloat("_Mode") != 0) return false;

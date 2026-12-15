@@ -9,7 +9,7 @@ from threading import Event, Thread
 import unittest
 from unittest.mock import patch
 
-from model.inference_service import DEFAULT_WEIGHTS, InferenceService, WaveformError
+from model.inference_service import DEFAULT_WEIGHTS, InferenceService, WaveformError, read_registered_wave
 from model.input_spec import LABELS, PREPROCESS_VERSION
 from scenario.registry import POSITIONS, load_registry
 from scenario.reviews import REQUIRED_STEPS
@@ -85,6 +85,9 @@ class LiveDiagnosisTests(unittest.TestCase):
                     self.assertEqual({"rms", "kurtosis", "bpfo_amp"}, set(result["features"]))
                     self.assertGreaterEqual(result["inference_ms"], 0)
                     self.assertEqual((1024, 12000), (result["input_length"], result["sampling_rate"]))
+                    self.assertEqual(1024, len(result["window_samples"]))
+                    case = server.sessions.lookup(session["session_id"], position).case
+                    self.assertEqual(read_registered_wave(case)[-1024:].tolist(), result["window_samples"])
                     self.assertTrue(PRIVATE_KEYS.isdisjoint(result))
                     req_ids.add(result["request_id"])
             self.assertEqual(2, len(req_ids))

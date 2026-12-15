@@ -47,6 +47,8 @@
 
 HTTP 200 响应包含 `request_id`、`session_id`、`position`、`sample_token`、`status: "ok"`、`label_pred`、`confidence`、`probs`、`features`、`inference_ms`、`sampling_rate`、`input_length`、`provenance` 及各版本字段。概率顺序为 `normal`、`inner`、`outer`、`ball`。置信度为最大概率。来源只有数据集和加噪标记。服务日志还记录内部案例 ID、波形哈希和模型哈希，可与请求编号对应。
 
+G 版诊断响应新增可选字段 `window_samples`，包含同次推理读取的最后 1024 个采样点，按原始顺序返回。终端以相对幅值绘制，时间按采样率换算。旧服务缺此字段时保留诊断结果并提示波形缺失。此数组不写入场次记录、诊断日志或复盘。
+
 `inference_ms` 记录输入整理、CNN 前向和概率计算耗时。服务的 5 秒时限覆盖后台任务中的波形读取、推理和特征提取。若任务超时，仍在运行的底层计算会占住工作线程直至结束，期间额外请求会返回繁忙状态。 `policy_version` 为 `inspection-training-v1`。诊断接口只给出模型结果。保存人工复核结论后，复盘接口才提供教学处置建议。
 
 | 状态码 | 诊断相关错误 |

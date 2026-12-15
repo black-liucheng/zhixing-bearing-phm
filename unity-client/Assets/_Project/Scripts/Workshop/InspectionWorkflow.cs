@@ -14,6 +14,18 @@ namespace Zhixing.Workshop
         ScenarioSession session;
         string position, reason;
         int choice;
+        internal bool Radar;
+        Texture2D radarPlot;
+        ScoreComponent[] plotted;
+
+        void ClearPlot()
+        {
+            if (radarPlot != null) Destroy(radarPlot);
+            radarPlot = null;
+            plotted = null;
+        }
+
+        void OnDestroy() => ClearPlot();
         Vector2 reasonScroll;
         GUIStyle label, input;
 
@@ -31,6 +43,8 @@ namespace Zhixing.Workshop
             IsBusy = false;
             Error = null;
             Summary = null;
+            Radar = false;
+            ClearPlot();
             session = null;
             Select(null);
         }
@@ -78,8 +92,8 @@ namespace Zhixing.Workshop
         static readonly Color Muted = new Color32(163, 190, 201, 255);
         static readonly Color Teal = new Color32(96, 224, 205, 255);
         static readonly Color Gold = new Color32(255, 196, 105, 255);
-        static readonly Color Tile = new Color32(27, 46, 55, 255);
-        static readonly Color Border = new Color32(50, 78, 87, 255);
+        static readonly Color Tile = new Color32(23, 68, 72, 255);
+        static readonly Color Border = new Color32(58, 98, 103, 255);
         static readonly Color Highlight = new Color32(31, 73, 75, 255);
 
         public void Draw(GUIStyle line, float width, Action close)
@@ -108,7 +122,7 @@ namespace Zhixing.Workshop
             else if (!overview && Button(176, 453, 158, 37, "四轴箱复盘", true)) Select(null);
             float left = overview ? 184 : 348;
             Text(left, 451, width - left - 168, 40, IsBusy ? "正在同步记录…" : Error ??
-                (overview ? "点选轴箱行查看详情" : ""), 13, Error == null ? Muted : Gold);
+                (overview ? Radar?"查看四箱明细可查处置依据":"点选轴箱行查看详情与处置依据" : ""), 13, Error == null ? Muted : Gold);
         }
 
         void Overview(float w)
@@ -124,29 +138,44 @@ namespace Zhixing.Workshop
             int seconds = score.elapsed_seconds;
             Text(w - 300, 60, 282, 24, score.complete ? "本局完成" : "巡检进行中", 14, score.complete ? Teal : Gold, true);
             Text(w - 300, 81, 282, 36, $"已开单  {count} / 4      用时  {seconds / 60:D2}:{seconds % 60:D2}", 17, Ink, true);
-            Column(w, 0, 130, "轴箱", Muted);
-            Column(w, 1, 130, "AI 初诊", Muted);
-            Column(w, 2, 130, "人工首判", Muted);
-            Column(w, 3, 130, "场次答案", Muted);
-            Column(w, 4, 130, "最终结论", Muted);
-            Column(w, 5, 130, "处置 / 进度", Muted);
-            for (int i = 0; i < report.rows.Length; i++)
+            bool comparable=score.breakdown!=null && score.breakdown.Length>=3 &&
+                Array.TrueForAll(score.breakdown,p=>p!=null && p.maximum>0);
+            if(comparable && Button(w*.55f,72,126,32,Radar?"查看四箱明细":"查看评分雷达",Radar)) Radar=!Radar;
+            if(comparable && Radar)
             {
-                var r = report.rows[i];
-                float y = 163 + i * 43;
-                var rect = new Rect(0, y, w, 39);
-                bool hover = rect.Contains(Event.current.mousePosition);
-                Fill(0, y, w, 39, hover ? Highlight : Tile);
-                if (!IsBusy && GUI.Button(rect, GUIContent.none, GUIStyle.none)) Select(r.position);
-                Column(w, 0, y, r.position, Ink);
-                Column(w, 1, y, WithResult(r.diagnosis?.label_pred, r.model_error), ResultColor(r.model_error));
-                Column(w, 2, y, WithResult(r.review?.operator_finding, r.operator_error), ResultColor(r.operator_error));
-                Column(w, 3, y, Finding(r.review?.label_true), Ink);
-                Column(w, 4, y, Finding(r.review?.final_finding), ResultColor(r.final_error));
-                string state = r.Issued ? report.ActionName(r.decision.action) + (r.action_correct ? " · 已开单" : " · 偏离建议")
-                    : r.Decided ? "待开单" : r.Finalized ? "待处置" : r.review?.Revealed == true ? "待定结论"
-                    : r.Diagnosed ? "待复核" : r.visited ? "待诊断" : "未巡检";
-                Column(w, 5, y, state + "   ›", r.Issued && r.action_correct ? Teal : Gold);
+                DrawRadar(w,score.breakdown);
+            }
+            else
+            {
+                Column(w, 0, 130, "轴箱", Muted);
+                Column(w, 1, 130, "AI 初诊", Muted);
+                Column(w, 2, 130, "人工首判", Muted);
+                Column(w, 3, 130, "场次答案", Muted);
+                Column(w, 4, 130, "最终结论", Muted);
+                Column(w, 5, 130, "处置 / 进度", Muted);
+                for (int i = 0; i < report.rows.Length; i++)
+                {
+                    var r = report.rows[i];
+                    float y = 163 + i * 43;
+                    var rect = new Rect(0, y, w, 39);
+                    bool hover = rect.Contains(Event.current.mousePosition);
+                    Fill(0, y, w, 39, hover ? Highlight : Tile);
+                    if (!IsBusy && GUI.Button(rect, GUIContent.none, GUIStyle.none)) Select(r.position);
+                    Column(w, 0, y, r.position, Ink);
+                    Column(w, 1, y, WithResult(r.diagnosis?.label_pred, r.model_error), ResultColor(r.model_error));
+                    Column(w, 2, y, WithResult(r.review?.operator_finding, r.operator_error), ResultColor(r.operator_error));
+                    Column(w, 3, y, Finding(r.review?.label_true), Ink);
+                    Column(w, 4, y, Finding(r.review?.final_finding), ResultColor(r.final_error));
+                    string state = r.Issued ? report.ActionName(r.decision.action) + (r.action_correct ? " · 已开单" : " · 已开单 / 偏离建议")
+                        : r.Decided ? "待开单" : r.Finalized ? "待处置" : r.review?.Revealed == true ? "待定结论"
+                        : r.Diagnosed ? "待复核" : r.visited ? "待诊断" : "未巡检";
+                    Column(w, 5, y, state + "   ›", r.Issued && r.action_correct ? Teal : Gold);
+                }
+            }
+            if(!comparable)
+            {
+                Text(0,365,w,32,"暂无完整评分维度和满分数据",14,Muted);
+                return;
             }
             float step = w / score.breakdown.Length;
             for (int i = 0; i < score.breakdown.Length; i++)
@@ -159,6 +188,65 @@ namespace Zhixing.Workshop
                 Fill(x, 397, len * part.earned / part.maximum, 4, Teal);
             }
             Text(0, 407, w, 28, "时间分在四张工单生成后结算。前 12 分钟得 4 分，之后每满或不足 3 分钟扣 1 分。", 13, Muted);
+        }
+
+        void DrawRadar(float w,ScoreComponent[] scores)
+        {
+            var origin=new Vector2(w*.29f,233);
+            if (scores != plotted)
+            {
+                ClearPlot();
+                plotted = scores;
+                radarPlot = Plot(scores);
+            }
+            GUI.DrawTexture(new Rect(origin.x - 150, origin.y - 84, 300, 168), radarPlot);
+            for (int i = 0; i < scores.Length; i++)
+            {
+                var pos = origin + Vertex(i, scores.Length) * 1.22f;
+                Text(pos.x - 29, pos.y - 11, 78, 22, ItemName(scores[i].item), 13, Ink);
+            }
+            Text(w*.58f,166,w*.39f,42,"本局操作评分",19,Ink);
+            Text(w*.58f,213,w*.39f,48,"每个顶点表示该项得分占满分的比例。各项分值见下表。",15,Muted);
+            Text(w*.58f,277,w*.39f,34,"仅用于教学练习，AI 命中率单独统计。",14,Gold);
+        }
+
+        static Vector2 Vertex(int i, int count)
+        {
+            float angle = 2 * Mathf.PI * i / count;
+            return new Vector2(Mathf.Sin(angle) * 138, -Mathf.Cos(angle) * 77);
+        }
+
+        // Rasterize once in chart coordinates so scaled GUI groups cannot shift the spokes.
+        static Texture2D Plot(ScoreComponent[] scores)
+        {
+            var canvas = new Texture2D(600, 336, TextureFormat.RGBA32, false);
+            var pixels = new Color32[canvas.width * canvas.height];
+            void Line(Vector2 from, Vector2 to, Color32 color, int radius)
+            {
+                int count = Mathf.Max(1, Mathf.CeilToInt((to - from).magnitude * 2));
+                for (int i = 0; i <= count; i++)
+                {
+                    var p = Vector2.Lerp(from, to, i / (float)count);
+                    int x = 300 + Mathf.RoundToInt(p.x * 2), y = 168 - Mathf.RoundToInt(p.y * 2);
+                    for (int u = -radius; u <= radius; u++)
+                        for (int v = -radius; v <= radius; v++)
+                            pixels[(y + v) * 600 + x + u] = color;
+                }
+            }
+            var points = new Vector2[scores.Length];
+            for (int i = 0; i < scores.Length; i++)
+            {
+                Vector2 p = Vertex(i, scores.Length), q = Vertex(i + 1, scores.Length);
+                for (int j = 1; j <= 3; j++) Line(p * j / 3, q * j / 3, Border, 1);
+                Line(Vector2.zero, p, Border, 1);
+                points[i] = p * Mathf.Clamp01((float)scores[i].earned / scores[i].maximum);
+            }
+            for (int i = 0; i < points.Length; i++)
+                Line(points[i], points[(i + 1) % points.Length], Teal, 2);
+            foreach (var p in points) Line(p, p, Gold, 5);
+            canvas.SetPixels32(pixels);
+            canvas.Apply(false, true);
+            return canvas;
         }
 
         void Column(float w, int index, float y, string text, Color color)

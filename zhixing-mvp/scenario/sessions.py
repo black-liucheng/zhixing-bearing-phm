@@ -8,6 +8,7 @@ from threading import Lock
 from .errors import ScenarioError
 from .registry import Case, LABELS, POSITIONS, Registry
 from .reviews import Review
+from . import practice
 from .signal_view import REFERENCES
 from .workflow import Workflow
 
@@ -142,7 +143,9 @@ class ScenarioSessions:
             "reveal": {"inspection_id", "steps_completed", "operator_finding"},
             "finalize": {"inspection_id", "final_finding"},
         }
-        if not isinstance(payload, dict) or payload.keys() != {"session_id", "position"} | fields[action]:
+        if action == "practice":
+            practice.validate(payload)
+        elif not isinstance(payload, dict) or payload.keys() != {"session_id", "position"} | fields[action]:
             raise ScenarioError("invalid_request", "拆检请求字段不完整或不受支持")
         position = payload["position"]
         with self._lock:
@@ -159,6 +162,10 @@ class ScenarioSessions:
                     review.change("not_started", "start")
             elif review is None or payload["inspection_id"] != review.inspection_id:
                 raise ScenarioError("inspection_not_found", "当前轴箱没有匹配的拆检记录", 404)
+            elif action == "practice":
+                practice.transact(review, payload, self.order_dir)
+            elif review.practice is not None and review.practice.active:
+                raise ScenarioError("practice_active", "请先完成复装或明确退出工具练习。", 409)
             elif action == "step":
                 review.advance(payload["step"])
             elif action == "reveal":
@@ -166,7 +173,8 @@ class ScenarioSessions:
             else:
                 review.finalize(payload["final_finding"])
             if previous != (review.state, len(review.steps_completed), review.final_finding):
-                session.workflow.event(position, payload.get("step", action), review.inspection_id)
+                name = review.steps_completed[-1] if action == "practice" else payload.get("step", action)
+                session.workflow.event(position, name, review.inspection_id)
             return review.response(slot)
 
     def review_signal_case(self, payload):

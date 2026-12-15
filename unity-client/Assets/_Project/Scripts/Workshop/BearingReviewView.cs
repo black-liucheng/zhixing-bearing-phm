@@ -5,7 +5,7 @@ using Zhixing.Model;
 
 namespace Zhixing.Workshop
 {
-    public sealed class BearingReviewView : IDisposable
+    public sealed partial class BearingReviewView : IDisposable
     {
         static readonly Color Selection = new Color32(105, 178, 192, 255);
         readonly GameObject rig;
@@ -35,7 +35,17 @@ namespace Zhixing.Workshop
 
         public Texture Image => target;
         public Renderer EvidenceRenderer { get; private set; }
+        public bool Healthy { get; private set; }
         public bool IsFocused => focusedPart >= 0;
+
+        public void Compare(bool healthy, ReviewSnapshot snapshot, int selected)
+        {
+            if (Healthy == healthy) return;
+            Healthy = healthy;
+            foreach (var group in surfaces)
+                foreach (var surface in group) surface.ClearDamage();
+            Apply(snapshot, selected);
+        }
         public bool IsRollerFocused => focusedPart == 2;
         public bool IsSection { get; private set; }
         public bool IsTransverse { get; private set; }
@@ -76,7 +86,7 @@ namespace Zhixing.Workshop
                     groups[i].SetParent(pivots[i], true);
                     rotation[i] = Quaternion.identity;
                 }
-                rollerDetailSizes = Array.ConvertAll(renderers[2], roller => roller.bounds.extents.magnitude * 1.22f);
+                rollerDetailSizes = Array.ConvertAll(renderers[2], roller => roller.bounds.extents.magnitude * 1.06f);
                 side = Mathf.Sign(source.bodyRenderer.bounds.center.x);
                 axle = Vector3.right * side;
                 center = assembled[0];
@@ -126,17 +136,17 @@ namespace Zhixing.Workshop
             housing.gameObject.SetActive(!exposed);
             fittings.gameObject.SetActive(!exposed && !IsSection);
             bearing.gameObject.SetActive(exposed || IsSection);
-            SetRollerSkew(snapshot?.section?.roller_skew_degrees ?? 0);
+            SetRollerSkew(Healthy ? 0 : snapshot?.section?.roller_skew_degrees ?? 0);
 
             var observations = snapshot?.observations;
-            if (observations != null)
+            if (!Healthy && observations != null)
                 foreach (var observation in observations)
                     if (observation != null && observation.surface != "even_surface")
                         ApplySurface(PartFromStep(observation.step), observation.surface);
 
             EvidenceRenderer = null;
             int affected = -1;
-            if (snapshot?.Revealed == true)
+            if (!Healthy && snapshot?.Revealed == true)
             {
                 switch (snapshot.evidence_key)
                 {
@@ -164,7 +174,18 @@ namespace Zhixing.Workshop
             if (IsSection)
             {
                 if (section == null)
-                    section = new BearingSection(housing.GetComponent<Renderer>(), renderers, center, axle, radial);
+                {
+                    var casting = housing.Find("CRH380_Cast");
+                    if (casting)
+                    {
+                        // Adapt the isolated section sleeve to the training bearing, not the world collider.
+                        // Section only, once per preview. Reference bore ~109 mm, training race radius 175 mm.
+                        casting.position = center;
+                        casting.localScale = Vector3.Scale(casting.localScale, new Vector3(1.04f, 1.61f, 1.61f));
+                    }
+                    section = new BearingSection((casting ? casting : housing).GetComponent<Renderer>(),
+                        renderers, center, axle, radial);
+                }
                 section.Show(IsTransverse);
             }
             Render();
@@ -224,8 +245,11 @@ namespace Zhixing.Workshop
             }
             var offset = IsRollerFocused ? new Vector3(side * 1.50f, 0.43f, 0.63f) :
                 new Vector3(side * 1.24f, 0.70f, 0.95f);
-            camera.transform.position = center + offset;
-            camera.transform.LookAt(center);
+            var targetPoint = center;
+            if (!exposed && housing.Find("CRH380_Cast"))
+                targetPoint += axle * .18f + Vector3.up * .17f - Vector3.forward * Mathf.Sign(center.z) * .13f;
+            camera.transform.position = targetPoint + offset;
+            camera.transform.LookAt(targetPoint);
         }
 
         public void ChangeRoller(int direction)
@@ -304,7 +328,14 @@ namespace Zhixing.Workshop
                     bool focus = i == focusedPart;
                     float x = i % 2 == 0 ? -0.26f : 0.26f;
                     float y = i < 2 ? 0.22f : -0.22f;
-                    pivots[i].gameObject.SetActive(focusedPart < 0 || focus);
+                    bool mounting=bench?.phase=="restore" && focusedPart<0;
+                    bool visible=bench==null || focus || (focusedPart<0 && !bench.Has(i));
+                    pivots[i].gameObject.SetActive((focusedPart < 0 || focus) && visible);
+                    if(mounting)
+                    {
+                        pivots[i].SetPositionAndRotation(assembled[i],Quaternion.identity);
+                        continue;
+                    }
                     var plane = focus ? offsets[i] : offsets[i] + new Vector2(x, y);
                     var position = (focus ? center : assembled[i]) + CameraRight * plane.x + CameraUp * plane.y;
                     pivots[i].SetPositionAndRotation(position, rotation[i]);
@@ -313,7 +344,19 @@ namespace Zhixing.Workshop
                 }
             }
             if (camera == null) return;
-            camera.orthographicSize = ViewSize;
+            if(bench!=null && !IsSection && (bench.phase=="bolt" || bench.phase=="cover" ||
+                (bench.phase=="restore" && !bench.Has(5))))
+            {
+                housing.gameObject.SetActive(true);
+                fittings.gameObject.SetActive(true);
+                bearing.gameObject.SetActive(false);
+                camera.transform.position=capPoint+axle*1.5f+Vector3.up*.17f+Vector3.forward*.24f;
+                camera.transform.LookAt(capPoint);
+                camera.orthographicSize=.255f;
+                camera.Render();
+                return;
+            }
+            camera.orthographicSize = bench?.phase=="restore" && !IsFocused ? .266f : ViewSize;
             camera.Render();
         }
 
@@ -321,10 +364,10 @@ namespace Zhixing.Workshop
         {
             get
             {
-                if (IsSection) return (IsTransverse ? 0.245f : 0.265f) / zoom;
+                if (IsSection) return (IsTransverse ? 0.228f : 0.25f) / zoom;
                 if (IsRollerFocused) return rollerDetailSizes[rollerIndex] / zoom;
                 if (IsFocused) return detailSizes[focusedPart] / zoom;
-                return (exposed ? 0.51f : 0.40f) / zoom;
+                return (exposed ? 0.51f : 0.53f) / zoom;
             }
         }
         float Aspect => target != null ? (float)target.width / target.height : 4f / 3f;
@@ -392,6 +435,7 @@ namespace Zhixing.Workshop
 
         public void Dispose()
         {
+            DisposeBoard();
             section?.Dispose();
             foreach (var group in surfaces)
                 if (group != null)

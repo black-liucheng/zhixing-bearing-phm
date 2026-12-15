@@ -51,6 +51,7 @@ namespace Zhixing.Workshop
         public string case_library_version;
         public string policy_version;
         public int input_length;
+        public float[] window_samples;
         public int sampling_rate;
         public LiveProvenance provenance;
     }
@@ -110,6 +111,7 @@ namespace Zhixing.Workshop
     [Serializable]
     public class ReviewSnapshot
     {
+        public PracticeState practice;
         public string inspection_id;
         public string position;
         public string sample_token;
@@ -163,7 +165,7 @@ namespace Zhixing.Workshop
         }
 
         [Serializable]
-        class ReviewRequest
+        internal class ReviewRequest
         {
             public string session_id;
             public string position;

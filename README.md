@@ -1,3 +1,11 @@
+## I 阶段 · 轴箱检修与工具复装
+
+安装 zhixing-mvp/requirements.txt 中的依赖，运行 zhixing-mvp/run_scenarios.bat。用团结引擎打开 unity-client，载入 Assets/_Project/Scenes/InspectionWorkshop.unity，点击播放。
+
+选择「四类均衡」，输入种子 20261211。走近 2L 按 E，运行 CNN 诊断，进入人工拆检。开盖前选「工具与复装练习」可体验取件、检查与复装。直接打开外罩可走普通流程。
+
+仓库默认使用原有转向架和轴箱，运转演示使用简化外壳。CRH380 网格需在本地生成。持有对应授权模型时，可在工程副本中把 tools/optional-crh380 下的脚本复制到 Assets/Editor，将模型放在 Assets/Reference.fbx，使用团结引擎的 -executeMethod 分别执行 ExtractCase.Run 和 ExtractFrame.Run。生成的四个 CRH380 网格保存在 Assets/_Project/Resources。
+
 # 智行轨检队 · 城轨车辆轴箱轴承状态监测与预测性维护
 
 > 2027 年北京交通大学大学生工程实践与创新能力大赛 · 赛项「工程场景数字化」

@@ -73,3 +73,7 @@ _svg/
 # ===== 本机 AI 助手工作区（不进仓库） =====
 .tmp/
 *.log.err
+
+/unity-client/Assets/Reference.fbx*
+/unity-client/Assets/_Project/Resources/CRH380_*.asset*
+/zhixing-mvp/data/results/inspection_orders_practice/
